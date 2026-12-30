@@ -47,12 +47,12 @@
     }
   },
   "foundry": {
-    "_model": "gpt-5-mini is in the Free Tier that a new or Visual Studio subscription can start on. Step 45 pins this version (no auto-upgrade). Global Standard bills per token, so the 200K tokens/min capacity costs nothing extra; it leaves room for large Cortex Agent responses.",
+    "_model": "gpt-5-mini is in the Free Tier that a new or Visual Studio subscription can start on. Step 45 pins this version (no auto-upgrade). Global Standard bills per token, so the 100K tokens/min capacity costs nothing extra. Microsoft used 200K; 100K also fits while a deleted resource still holds part of the quota.",
     "model": "gpt-5-mini",
     "modelVersion": "2025-08-07",
     "deploymentName": "gpt-5-mini",
     "deploymentSku": "GlobalStandard",
-    "capacityThousandTpm": 200,
+    "capacityThousandTpm": 100,
     "_connections": "Names of the custom-OAuth project connections you create in the Foundry portal (README step F2), one per MCP server.",
     "connections": {
       "commercialAgent": "snowflake-commercial-agent",
