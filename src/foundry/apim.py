@@ -101,6 +101,9 @@ def routes() -> None:
                 "displayName": f"MCP {method}", "method": method, "urlTemplate": "/"}})
         gateway.arm(s, "PUT", f"{api}/policies/policy", API, {"properties": {
             "format": "rawxml", "value": POLICY.format(host=host, path=url.path)}})
+        saved = s.get(f"{gateway.ARM}{api}/policies/policy", params={"api-version": API, "format": "rawxml"}, timeout=60)
+        if saved.status_code != 200 or url.path not in saved.text or "set-backend-service" not in saved.text:
+            sys.exit(f"::error::{spec['label']}: the route's policy wasn't saved (HTTP {saved.status_code}).")
         gateway.arm(s, "PUT", f"{api}/tags/agent", API)
         print(f"    {spec['label']} -> {url.path}")
 

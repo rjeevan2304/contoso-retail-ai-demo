@@ -34,6 +34,8 @@ def arm(s: requests.Session, method: str, path: str, api: str, body: dict | None
     r = s.request(method, ARM + path, params={"api-version": api}, json=body, timeout=60)
     if r.status_code >= 400:
         sys.exit(f"{method} {path}: HTTP {r.status_code} {r.text[:300]}")
+    if method != "GET" and "json" not in r.headers.get("Content-Type", "").lower():
+        return {}  # API Management answers a saved policy with XML
     return json.loads(r.content.decode("utf-8-sig")) if r.content else {}
 
 
