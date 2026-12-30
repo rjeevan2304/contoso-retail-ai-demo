@@ -14,6 +14,12 @@ $dir = Join-Path $PocRoot 'state'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
 if (@(Invoke-Az storage account list --query "[?name=='$account'].name").Count -eq 0) {
+    # Another copy in the same resource group means NAME_SUFFIX is wrong: don't build a second one by accident.
+    $prefix = $settings.names.storageAccount.Replace('{suffix}', '')
+    $others = @(Invoke-Az storage account list --query "[?resourceGroup=='$($settings.resourceGroup)' && starts_with(name, '$prefix')].name")
+    if ($InCi -and $Action -eq 'pull' -and $env:REBUILD -ne 'true' -and $others.Count -gt 0) {
+        throw "$($others -join ', ') already exists, but NAME_SUFFIX is '$suffix', so this run would build a second copy. Set NAME_SUFFIX to '$($others[0].Substring($prefix.Length))', or tick 'Rebuild everything'."
+    }
     Write-Info "storage account $account doesn't exist yet - nothing to $Action"; return
 }
 $stepDir = Join-Path $dir 'steps'
@@ -47,6 +53,10 @@ if ($Action -eq 'push') {
         Invoke-Az storage blob download --auth-mode login --account-name $account --container-name $container `
             --name $f --file (Join-Path $dir $f) --no-progress | Out-Null
         Write-Done "restored $f"
+    }
+    $built = (Get-State)['foundryDeployment']
+    if ($InCi -and $env:REBUILD -ne 'true' -and $built -and $built -ne $settings.foundry.deploymentName) {
+        throw "This copy uses the model $built, but FOUNDRY_MODEL is $($settings.foundry.deploymentName). Set it to $built, or tick 'Rebuild everything'."
     }
     $list = Join-Path $dir 'steps.txt'
     if (Test-Path $list) {
