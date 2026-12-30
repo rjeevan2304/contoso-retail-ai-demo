@@ -15,7 +15,7 @@ Build the proof of concept behind THR985 in your own Azure subscription, Microso
 ## Prerequisites
 | | |
 |---|---|
-| Tools | Windows with PowerShell 7.2+, Azure CLI 2.60+, Python 3.10+ (a `.venv` is created for you), a browser |
+| Tools | Windows or macOS with PowerShell 7.2+ (`pwsh`), Azure CLI 2.60+, Python 3.10+ (a `.venv` is created for you), a browser |
 | Azure | Personal subscription; you are **Owner**. A spending limit (Visual Studio credit) can stay on: the PoC costs about US$1.20 a day on Azure when idle (mostly the Databricks workspace's NAT gateway), plus Databricks SQL DBUs once you upgrade the workspace to Premium after the 14-day trial (see step 55). The AI gateway is free for up to 100,000 requests when you create it from Foundry (F1). With the limit on, Azure disables the subscription if the credit runs out. |
 | Entra | Personal tenant; you are **Global Administrator** (creates users and apps, grants admin consent, first Databricks account admin) |
 | Snowflake | **New** trial: **Enterprise**, **Microsoft Azure – East US 2**. Add a **credit card on day 1** (AI features), and convert to on-demand before day 30. |
@@ -31,7 +31,7 @@ Generated values (names with the random suffix, IDs, URLs) go to `state/outputs.
 ## Run order (risk-first)
 The riskiest parts are in Foundry: OAuth identity passthrough and Control Plane (spikes S2 and S3). So Foundry's base setup runs right after Entra, and a checkpoint (phase 5) tests both on Snowflake alone, before you build Databricks. You can also run F1 and C3 after phase 6: Databricks doesn't need the AI gateway; only phase 7's F4 does.
 
-Every step is idempotent: re-run it after fixing a problem. Python steps use the venv: `.venv\Scripts\python.exe <script>`, shown below as `python`.
+Every step is idempotent: re-run it after fixing a problem. Python steps use the venv: `.venv\Scripts\python.exe <script>` on Windows or `.venv/bin/python <script>` on macOS, shown below as `python`. On macOS, run `. ./.venv/bin/Activate.ps1` once per `pwsh` terminal and `python` works as written.
 
 | Step | Command | What it does |
 |---|---|---|

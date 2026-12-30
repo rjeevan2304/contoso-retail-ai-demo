@@ -10,11 +10,18 @@ Write-Step 'Tools'
 if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7+ is required.' }
 $azVersion = (az version -o json | ConvertFrom-Json).'azure-cli'
 Write-Done "Azure CLI $azVersion"
-$py = (Get-Command python -ErrorAction SilentlyContinue)
-if (-not $py) { throw 'Python 3.10+ is required on PATH.' }
-$pyVersion = & python -c "import sys; print('%d.%d' % sys.version_info[:2])"
-if ([version]$pyVersion -lt [version]'3.10') { throw "Python 3.10+ required (found $pyVersion)." }
-Write-Done "Python $pyVersion"
+# macOS often has no 'python' command, and Apple's own python3 is 3.9: use the first one that is 3.10 or newer.
+$py = $null
+$found = @()
+foreach ($name in 'python', 'python3', 'python3.13', 'python3.12', 'python3.11', 'python3.10') {
+    if (-not (Get-Command $name -CommandType Application -ErrorAction SilentlyContinue)) { continue }
+    $pyVersion = & $name -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $pyVersion) { continue }
+    $found += "$name $pyVersion"
+    if ([version]$pyVersion -ge [version]'3.10') { $py = $name; break }
+}
+if (-not $py) { throw "Python 3.10+ is required on PATH (found: $($found ? ($found -join ', ') : 'none'))." }
+Write-Done "Python $pyVersion ($py)"
 
 Write-Step 'Azure sign-in and subscription (PoC profile)'
 $account = Invoke-Az account show
@@ -57,8 +64,8 @@ foreach ($ext in 'databricks', 'application-insights') {
 
 Write-Step 'Python virtual environment'
 $venv = Join-Path $PocRoot '.venv'
-if (-not (Test-Path $venv)) { & python -m venv $venv; Write-Done "created $venv" }
-$venvPy = Join-Path $venv 'Scripts/python.exe'
+if (-not (Test-Path $venv)) { & $py -m venv $venv; Write-Done "created $venv" }
+$venvPy = Get-VenvPythonPath
 & $venvPy -m pip install --quiet --upgrade pip
 & $venvPy -m pip install --quiet -r (Join-Path $PocRoot 'python/requirements.txt')
 if ($LASTEXITCODE -ne 0) { throw 'pip install failed.' }

@@ -107,9 +107,14 @@ function Set-KeyVaultAllowlist {
 
 function Get-MyPublicIp { (Invoke-RestMethod -Uri 'https://api.ipify.org' -TimeoutSec 20).Trim() }
 
+function Get-VenvPythonPath {
+    <# Windows puts the venv's Python in Scripts/python.exe; macOS and Linux put it in bin/python. #>
+    Join-Path $PocRoot ($IsWindows ? '.venv/Scripts/python.exe' : '.venv/bin/python')
+}
+
 function Get-PocPython {
     <# The venv created by 00-preflight.ps1. #>
-    $py = Join-Path $PocRoot '.venv/Scripts/python.exe'
+    $py = Get-VenvPythonPath
     if (-not (Test-Path $py)) { throw "Python venv not found - run 00-preflight.ps1 first." }
     $py
 }
