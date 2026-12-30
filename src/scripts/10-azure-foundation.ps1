@@ -39,7 +39,9 @@ foreach ($c in $containers) {
     Invoke-Az storage container-rm create --storage-account $names.storageAccount --resource-group $rg --name $c | Out-Null
     Write-Done "container $c"
 }
-Set-RoleAssignment -PrincipalId $state.userObjectId -PrincipalType User -Role 'Storage Blob Data Contributor' -Scope $sa.id
+foreach ($p in Get-AdminPrincipals) {
+    Set-RoleAssignment -PrincipalId $p.id -PrincipalType $p.type -Role 'Storage Blob Data Contributor' -Scope $sa.id
+}
 
 Write-Step "Key Vault $($names.keyVault) (RBAC mode)"
 $kv = $null
@@ -48,7 +50,9 @@ if (-not $kv) {
     $kv = Invoke-Az keyvault create --name $names.keyVault --resource-group $rg --location $loc `
         --enable-rbac-authorization true --retention-days 7
 }
-Set-RoleAssignment -PrincipalId $state.userObjectId -PrincipalType User -Role 'Key Vault Secrets Officer' -Scope $kv.id
+foreach ($p in Get-AdminPrincipals) {
+    Set-RoleAssignment -PrincipalId $p.id -PrincipalType $p.type -Role 'Key Vault Secrets Officer' -Scope $kv.id
+}
 # Only the PoC scripts on this machine read Key Vault, so it is the one endpoint with an IP allowlist.
 Set-KeyVaultAllowlist -VaultName $names.keyVault -ResourceGroup $rg -Ip $state.myPublicIp
 Write-Done "Key Vault firewall: deny by default, allow $($state.myPublicIp) (refresh with scripts/allow-my-ip.ps1)"
@@ -66,10 +70,11 @@ $notifications['Forecasted_GreaterThan_100'] = @{ enabled = $true; operator = 'G
     thresholdType = 'Forecasted'; contactEmails = @($email) }
 $budget = @{ properties = @{ category = 'Cost'; amount = $settings.budget.azureMonthlyUsd; timeGrain = 'Monthly'
     timePeriod = @{ startDate = $start; endDate = $end }; notifications = $notifications } }
+$budgetUrl = "https://management.azure.com/subscriptions/$($state.subscriptionId)/providers/Microsoft.Consumption/budgets/budget-contoso-thr985?api-version=2023-05-01"
+try { $budget.properties.timePeriod = (Invoke-Az rest --method get --url $budgetUrl).properties.timePeriod } catch { }   # a budget keeps its first period
 $tmp = New-TemporaryFile
 $budget | ConvertTo-Json -Depth 10 | Set-Content $tmp -Encoding utf8
-Invoke-Az rest --method put --body "@$tmp" `
-    --url "https://management.azure.com/subscriptions/$($state.subscriptionId)/providers/Microsoft.Consumption/budgets/budget-contoso-thr985?api-version=2023-05-01" | Out-Null
+Invoke-Az rest --method put --body "@$tmp" --url $budgetUrl | Out-Null
 Remove-Item $tmp
 Write-Done "monthly budget `$$($settings.budget.azureMonthlyUsd) · emails to $email at 50/80/100% actual and 100% forecast"
 

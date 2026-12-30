@@ -13,6 +13,14 @@ if (-not $state.snowflakeAzureApps) { throw 'Run python snowflake/azure_consent_
 Write-Step 'Admin consent for Snowflake''s multi-tenant app'
 $urls = $state.snowflakeAzureApps | ForEach-Object { $_.consentUrl } | Sort-Object -Unique
 foreach ($url in $urls) {
+    if ($InCi) {
+        # Accepting the consent page creates this service principal in the tenant; a workflow creates it directly.
+        if ($url -notmatch 'client_id=([0-9a-fA-F-]{36})') { throw 'No client_id in the Snowflake consent URL.' }
+        $snowAppId = $Matches[1]
+        if (@(Invoke-Az ad sp list --filter "appId eq '$snowAppId'").Count -eq 0) { Invoke-AzRetry ad sp create --id $snowAppId | Out-Null }
+        Write-Done "service principal for Snowflake app $snowAppId"
+        continue
+    }
     Write-Info "Opening: $url"
     Start-Process $url
     Read-Host '    Sign in as a Global Administrator, select Accept, then press Enter here'

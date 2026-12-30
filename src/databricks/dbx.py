@@ -24,7 +24,9 @@ def workspace() -> WorkspaceClient:
     if not url:
         sys.exit("No workspace URL in state - run scripts/55-databricks-workspace.ps1 first.")
     pc.assert_personal_tenant()
-    return WorkspaceClient(host=url, auth_type="azure-cli")
+    # The resource ID lets the identity that created the workspace in Azure in as an admin on its first call.
+    return WorkspaceClient(host=url, auth_type="azure-cli",
+                           azure_workspace_resource_id=pc.state().get("databricksWorkspaceId"))
 
 
 def account() -> AccountClient:

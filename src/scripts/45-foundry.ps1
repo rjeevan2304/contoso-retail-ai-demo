@@ -108,8 +108,10 @@ Write-Done 'traces flow to Application Insights; the project identity can read G
 Write-Step 'Roles'
 $FoundryUser = '53ca6127-db72-4b80-b1b0-d745d6d5456d'
 $FoundryProjectManager = 'eadc314b-1a2d-4efa-be10-5d325db5065e'
-Set-RoleAssignment -PrincipalId $state.userObjectId -PrincipalType User -Role $FoundryUser -Scope $acct.id
-Set-RoleAssignment -PrincipalId $state.userObjectId -PrincipalType User -Role $FoundryProjectManager -Scope $acct.id
+foreach ($p in Get-AdminPrincipals) {
+    Set-RoleAssignment -PrincipalId $p.id -PrincipalType $p.type -Role $FoundryUser -Scope $acct.id
+    Set-RoleAssignment -PrincipalId $p.id -PrincipalType $p.type -Role $FoundryProjectManager -Scope $acct.id
+}
 $consumer = Get-OrNull { (Invoke-Az role definition list --name 'Foundry Agent Consumer') | Select-Object -First 1 }
 if (-not $consumer) { Write-Warn "'Foundry Agent Consumer' not found in this tenant - users get Foundry User only." }
 foreach ($u in $state.entraUsers.Values) {

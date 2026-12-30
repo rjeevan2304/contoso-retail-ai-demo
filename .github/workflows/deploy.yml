@@ -1,0 +1,183 @@
+# Deploys the whole THR985 demo: Azure, Microsoft Entra, Snowflake, Azure Databricks, Microsoft Foundry and the AI gateway.
+# One-time setup and what stays manual: instructions/DEPLOY-WITH-GITHUB.md
+name: Deploy everything
+
+on:
+  workflow_dispatch:
+    inputs:
+      gateway:
+        description: "Create the AI gateway (API Management, billed until you delete it)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write   # short-lived sign-in to Azure, no stored password
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: src
+
+jobs:
+  azure:
+    name: 1 · Azure, Entra and Foundry base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: thr985
+    env: &deploy-env
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      OWNER_UPN: ${{ secrets.OWNER_UPN }}
+      ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_ADMIN_USER: ${{ secrets.SNOWFLAKE_ADMIN_USER }}
+      DATABRICKS_ACCOUNT_ID: ${{ secrets.DATABRICKS_ACCOUNT_ID }}
+      NAME_SUFFIX: ${{ vars.NAME_SUFFIX }}
+      FOUNDRY_MODEL: ${{ vars.FOUNDRY_MODEL }}
+      FOUNDRY_MODEL_VERSION: ${{ vars.FOUNDRY_MODEL_VERSION }}
+      CORTEX_AGENT_MODEL: ${{ vars.CORTEX_AGENT_MODEL }}
+      DATABRICKS_SKU: ${{ vars.DATABRICKS_SKU }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/prepare
+      - name: Check tools, sign-in and Azure services
+        run: scripts/ci/run.sh pwsh scripts/00-preflight.ps1
+      - name: Create storage, Key Vault, monitoring and budget
+        run: scripts/ci/run.sh --retry 2 60 pwsh scripts/10-azure-foundation.ps1
+      - name: Wait for Key Vault
+        run: scripts/ci/run.sh pwsh scripts/ci/key-vault-access.ps1
+      - name: Generate and upload the demo data
+        run: scripts/ci/run.sh --retry 3 60 pwsh scripts/30-upload-landing.ps1
+      - name: Create Entra users, groups and apps
+        run: scripts/ci/run.sh --retry 3 45 pwsh scripts/40-entra-identity.ps1
+      - name: Create the Foundry project and model
+        run: scripts/ci/run.sh --retry 2 60 pwsh scripts/45-foundry.ps1
+      - name: Start the AI gateway
+        if: inputs.gateway
+        run: scripts/ci/run.sh --retry 2 60 python foundry/apim.py create
+      - if: always()
+        uses: ./.github/actions/finish
+
+  snowflake:
+    name: 2 · Snowflake
+    needs: azure
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: thr985
+    env: *deploy-env
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/prepare
+      - name: Sign in with the deployment's key
+        run: |
+          scripts/ci/run.sh python snowflake/keys.py
+          python snowflake/check_login.py
+      - name: Create warehouses, roles and storage links
+        run: |
+          python snowflake/run_snowflake.py --only 00 10
+          python snowflake/azure_consent_info.py
+      - name: Let Snowflake reach the storage account
+        run: scripts/ci/run.sh --retry 2 60 pwsh scripts/50-snowflake-consent.ps1
+      - name: Load the silver tables (waits for storage permissions)
+        run: scripts/ci/run.sh --retry 10 120 python snowflake/run_snowflake.py --only 20
+      - name: Build gold tables, access rules and users
+        run: python snowflake/run_snowflake.py --only 30 40 50 60
+      - name: Create semantic views, search, agents and MCP servers
+        run: python snowflake/run_snowflake.py --from 70
+      - name: Check the answers
+        run: python snowflake/check_answers.py
+      - if: always()
+        uses: ./.github/actions/finish
+
+  databricks:
+    name: 3 · Databricks
+    needs: snowflake
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: thr985
+    env: *deploy-env
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/prepare
+      - name: Create the workspace
+        run: scripts/ci/run.sh --retry 2 60 pwsh scripts/55-databricks-workspace.ps1
+      - name: Take over an existing deployment
+        run: scripts/ci/run.sh --retry 3 60 python databricks/adopt.py
+      - name: Create the warehouse, storage links and Snowflake federation
+        run: scripts/ci/run.sh --retry 3 90 python databricks/setup_platform.py
+      - name: Give the demo groups access
+        run: scripts/ci/run.sh --retry 3 60 python databricks/setup_account.py
+      - name: Build the tables and row filters
+        run: scripts/ci/run.sh --retry 2 60 python databricks/run_databricks.py
+      - name: Create the Genie agents
+        run: scripts/ci/run.sh --retry 3 60 python databricks/setup_genie.py
+      - name: Check the answers (group membership can take a few minutes)
+        run: scripts/ci/run.sh --retry 4 120 python databricks/check_answers.py
+      - if: always()
+        uses: ./.github/actions/finish
+
+  foundry:
+    name: 4 · Foundry agents
+    needs: databricks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: thr985
+    env: *deploy-env
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/prepare
+      - name: Connect Foundry to the five MCP servers
+        run: |
+          scripts/ci/run.sh --retry 3 60 python foundry/connections.py
+          scripts/ci/run.sh pwsh scripts/foundry-oauth-secret.ps1
+      - name: Create the orchestrators
+        run: scripts/ci/run.sh --retry 3 60 python foundry/agents.py
+      - if: always()
+        uses: ./.github/actions/finish
+
+  gateway:
+    name: 5 · AI gateway
+    if: inputs.gateway
+    needs: foundry
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    environment: thr985
+    env: *deploy-env
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/prepare
+      - name: Create the routes (waits for API Management)
+        run: scripts/ci/run.sh --retry 3 60 python foundry/apim.py routes
+      - name: Send the agents' calls through the gateway
+        run: |
+          scripts/ci/run.sh --retry 2 60 python foundry/gateway.py
+          scripts/ci/run.sh --retry 2 60 python foundry/agents.py --only contoso-orchestrator
+      - if: always()
+        uses: ./.github/actions/finish
+
+  summary:
+    name: Summary
+    if: always()
+    needs: [azure, snowflake, databricks, foundry, gateway]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Write the summary
+        working-directory: .
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo "## Deployment result"
+            echo "| Part | Result |"
+            echo "|---|---|"
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
+            echo
+            echo "**Left for you, once:** sign in to Foundry as Ava, Ben and Cara, set up their MFA, and approve the connections on the first question. Their passwords are in Key Vault. See \`instructions/DEPLOY-WITH-GITHUB.md\`."
+          } >> "$GITHUB_STEP_SUMMARY"

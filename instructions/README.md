@@ -7,6 +7,9 @@ Build the proof of concept behind THR985 in your own Azure subscription, Microso
 > - The proof of concept costs money while it exists. Check the [prerequisites](#prerequisites), and [clean up](#clean-up) when you're done.
 > - Run every command from the [`src`](../src/README.md) folder. All paths below are relative to it.
 
+> [!TIP]
+> To deploy everything from GitHub with one button instead of running the steps yourself, see [Deploy with GitHub](DEPLOY-WITH-GITHUB.md).
+
 ## What you build
 - **Demo 1 — one copy, every engine brings its own compute.** Azure Data Lake Storage holds Iceberg tables with one writer per data product. Snowflake writes `core`, `commercial` and `loyalty`; Databricks writes `demand-forecast` and `supply-chain`. Databricks reads Snowflake's gold tables directly through catalog federation.
 - **Demo 2 — agents at the data, governed from Foundry.** Two Snowflake Cortex Agents (Commercial, Loyalty) and two Databricks Genie agents (Demand Forecast, Supply Chain) sit behind one MCP server per data product. Foundry orchestrators call them with OAuth identity passthrough, so Ava (West), Ben (East) and Cara (HQ) each get only their own data.

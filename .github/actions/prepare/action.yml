@@ -1,0 +1,28 @@
+name: Prepare
+description: Settings, Python, Azure sign-in, saved state and Key Vault access for one deployment job
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: src/python/requirements.txt
+    - name: Write settings
+      shell: bash
+      working-directory: src
+      run: python scripts/ci/make_settings.py
+    - name: Python packages
+      shell: bash
+      working-directory: src
+      run: |
+        python -m venv .venv
+        .venv/bin/pip install --quiet --upgrade pip
+        .venv/bin/pip install --quiet -r python/requirements.txt
+        echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+    - name: Restore state and open Key Vault
+      shell: bash
+      working-directory: src
+      run: |
+        scripts/ci/run.sh pwsh scripts/ci/state.ps1 pull
+        scripts/ci/run.sh pwsh scripts/ci/key-vault-access.ps1

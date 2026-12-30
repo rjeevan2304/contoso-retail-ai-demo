@@ -1,0 +1,13 @@
+name: Finish
+description: Saves the state for the next job and removes this runner from the Key Vault firewall
+runs:
+  using: composite
+  steps:
+    - name: Save state and close Key Vault
+      shell: bash
+      working-directory: src
+      run: |
+        code=0
+        scripts/ci/run.sh pwsh scripts/ci/state.ps1 push || code=1
+        scripts/ci/run.sh pwsh scripts/ci/key-vault-access.ps1 -Close || true
+        exit "$code"

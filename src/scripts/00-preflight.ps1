@@ -25,7 +25,15 @@ Write-Done "Python $pyVersion ($py)"
 
 Write-Step 'Azure sign-in and subscription (PoC profile)'
 $account = Invoke-Az account show
-$me = Invoke-Az ad signed-in-user show
+if ($account.user.type -eq 'servicePrincipal') {
+    $sp = Invoke-Az ad sp show --id $account.user.name
+    $me = @{ id = $sp.id; userPrincipalName = $sp.displayName; type = 'ServicePrincipal' }
+} else {
+    $user = Invoke-Az ad signed-in-user show
+    $me = @{ id = $user.id; userPrincipalName = $user.userPrincipalName; type = 'User' }
+}
+$ownerId = $null
+if ($env:OWNER_UPN) { $ownerId = (Invoke-Az ad user show --id $env:OWNER_UPN).id }   # gets the same roles as the deployer
 Write-Done "tenant $($account.tenantId) · subscription '$($account.name)' · signed in as $($me.userPrincipalName)"
 Write-Done "profile $env:AZURE_CONFIG_DIR - every script stops unless it is signed in to tenant $($settings.tenantId)"
 
@@ -74,6 +82,10 @@ Write-Done 'python/requirements.txt installed'
 Write-Step 'Names, public IP and state'
 $state = Get-State
 $suffix = $state['suffix']
+if (-not $suffix -and $env:NAME_SUFFIX) {
+    if ($env:NAME_SUFFIX -cnotmatch '^[a-z0-9]{3,8}$') { throw 'NAME_SUFFIX must be 3-8 lowercase letters or digits.' }
+    $suffix = $env:NAME_SUFFIX
+}
 if (-not $suffix) {
     $suffix = -join ((97..122) + (48..57) | Get-Random -Count 6 | ForEach-Object { [char]$_ })
     Write-Info "generated name suffix '$suffix'"
@@ -81,7 +93,8 @@ if (-not $suffix) {
 $myIp = Get-MyPublicIp
 Set-State @{
     suffix = $suffix; tenantId = $account.tenantId; subscriptionId = $account.id
-    userUpn = $me.userPrincipalName; userObjectId = $me.id; myPublicIp = $myIp
+    userUpn = $me.userPrincipalName; userObjectId = $me.id; userPrincipalType = $me.type; ownerObjectId = $ownerId
+    myPublicIp = $myIp
 }
 Write-Done "suffix=$suffix · your public IP=$myIp · state/outputs.json updated"
 

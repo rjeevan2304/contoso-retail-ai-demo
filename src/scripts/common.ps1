@@ -17,6 +17,21 @@ function Write-Info([string]$Message) { Write-Host "    $Message" }
 function Write-Warn([string]$Message) { Write-Host "    WARNING: $Message" -ForegroundColor Yellow }
 function Write-Done([string]$Message) { Write-Host "    OK: $Message" -ForegroundColor Green }
 
+# GitHub Actions (.github/workflows/deploy.yml) runs these same scripts as a service principal.
+$script:InCi = $env:GITHUB_ACTIONS -eq 'true'
+function Hide-FromLog([string]$Value) {
+    <# Actions logs of a public repository are public: mask a generated secret before anything can print it. #>
+    if ($InCi -and $Value) { Write-Host "::add-mask::$Value" }
+}
+function Get-AdminPrincipals {
+    <# Who administers the PoC: the signed-in identity and, when a workflow deploys, its human owner (OWNER_UPN). #>
+    $state = Get-State
+    @{ id = $state.userObjectId; type = $(if ($state.userPrincipalType) { $state.userPrincipalType } else { 'User' }); name = $state.userUpn }
+    if ($state.ownerObjectId -and $state.ownerObjectId -ne $state.userObjectId) {
+        @{ id = $state.ownerObjectId; type = 'User'; name = 'owner' }
+    }
+}
+
 function Get-Settings {
     $path = Join-Path $PocRoot 'config/settings.json'
     if (-not (Test-Path $path)) {
@@ -52,12 +67,22 @@ function Invoke-Az {
        progress bars such as upload-batch's "Finished[####]" - never reaches the JSON parser; it is only shown when
        the command fails. #>
     param([Parameter(ValueFromRemainingArguments)][string[]]$AzArgs)
-    $out = [System.Collections.Generic.List[string]]::new()
-    $err = [System.Collections.Generic.List[string]]::new()
-    & az @AzArgs --only-show-errors -o json 2>&1 | ForEach-Object {
-        if ($_ -is [System.Management.Automation.ErrorRecord]) { $err.Add("$_") } else { $out.Add("$_") }
+    for ($try = 1; ; $try++) {
+        $out = [System.Collections.Generic.List[string]]::new()
+        $err = [System.Collections.Generic.List[string]]::new()
+        & az @AzArgs --only-show-errors -o json 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) { $err.Add("$_") } else { $out.Add("$_") }
+        }
+        if ($LASTEXITCODE -eq 0) { break }
+        $message = (@($err) + @($out)) -join "`n"
+        # GitHub's sign-in assertion lives for minutes, and az needs a fresh one for each new token audience.
+        if ($InCi -and $try -eq 1 -and $message -match 'AADSTS700024|client assertion') {
+            & bash "$PocRoot/scripts/ci/login.sh"
+            if ($LASTEXITCODE -eq 0) { continue }
+        }
+        $shown = ($AzArgs -join ' ') -replace '(--password )\S+', '$1***'
+        throw "az $shown failed:`n$message"
     }
-    if ($LASTEXITCODE -ne 0) { throw "az $($AzArgs -join ' ') failed:`n$((@($err) + @($out)) -join "`n")" }
     $text = ($out -join "`n").Trim()
     $i = $text.IndexOfAny([char[]]@('{', '['))
     if ($i -lt 0) { return $null }

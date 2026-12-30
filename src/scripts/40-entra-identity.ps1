@@ -51,6 +51,7 @@ foreach ($u in $settings.entra.users) {
     $user = Get-OrNull { Invoke-Az ad user show --id $upn }
     if (-not $user) {
         $pw = New-Password
+        Hide-FromLog $pw
         $user = Invoke-Az ad user create --display-name $u.displayName --user-principal-name $upn --password $pw `
             --force-change-password-next-sign-in false
         Set-KvSecret "entra-$($u.alias)-password" $pw
@@ -75,10 +76,12 @@ foreach ($u in $users.Values) {
 $adminGroupName = $settings.entra.adminGroup
 $adminGroup = Get-OrNull { Invoke-Az ad group show --group $adminGroupName }
 if (-not $adminGroup) { $adminGroup = Invoke-Az ad group create --display-name $adminGroupName --mail-nickname $adminGroupName }
-if (-not (Invoke-Az ad group member check --group $adminGroup.id --member-id $state.userObjectId).value) {
-    Invoke-Az ad group member add --group $adminGroup.id --member-id $state.userObjectId | Out-Null
+foreach ($p in Get-AdminPrincipals) {
+    if (-not (Invoke-Az ad group member check --group $adminGroup.id --member-id $p.id).value) {
+        Invoke-AzRetry ad group member add --group $adminGroup.id --member-id $p.id | Out-Null
+    }
+    Write-Done "$($p.name) -> $adminGroupName (sees every region in Databricks)"
 }
-Write-Done "$($state.userUpn) -> $adminGroupName (sees every region in Databricks)"
 
 Write-Step "Snowflake External OAuth resource app ($($settings.entra.apps.snowflakeResource))"
 $snow = (Invoke-Az ad app list --display-name $settings.entra.apps.snowflakeResource) | Select-Object -First 1
@@ -118,11 +121,29 @@ foreach ($perm in @(@{ api = $snow.appId; scopeId = $scope.id }, @{ api = $Datab
         Invoke-Az ad app permission add --id $client.appId --api $perm.api --api-permissions "$($perm.scopeId)=Scope" | Out-Null
     }
 }
-Invoke-AzRetry -Attempts 6 -DelaySeconds 20 ad app permission admin-consent --id $client.appId | Out-Null
+if ($state.userPrincipalType -eq 'ServicePrincipal') {
+    # 'admin-consent' only works for signed-in people. Writing the same tenant-wide grants through Graph works for both.
+    $clientSp = Invoke-AzRetry ad sp show --id $client.appId
+    $grants = @((Invoke-Az rest --method get --url "https://graph.microsoft.com/v1.0/servicePrincipals/$($clientSp.id)/oauth2PermissionGrants").value)
+    foreach ($need in @(@{ api = $snow.appId; scope = 'session:role-any' }, @{ api = $DatabricksAppId; scope = 'user_impersonation' })) {
+        $apiSp = Invoke-AzRetry ad sp show --id $need.api
+        $have = $grants | Where-Object { $_.resourceId -eq $apiSp.id -and $_.consentType -eq 'AllPrincipals' } | Select-Object -First 1
+        if ($have -and (" $($have.scope) ".Contains(" $($need.scope) "))) { continue }
+        $body = if ($have) { @{ scope = "$($have.scope) $($need.scope)".Trim() } }
+            else { @{ clientId = $clientSp.id; consentType = 'AllPrincipals'; resourceId = $apiSp.id; scope = $need.scope } }
+        $url = 'https://graph.microsoft.com/v1.0/oauth2PermissionGrants' + $(if ($have) { "/$($have.id)" } else { '' })
+        $tmp = New-TemporaryFile; $body | ConvertTo-Json | Set-Content $tmp -Encoding utf8
+        try {
+            Invoke-AzRetry rest --method $(if ($have) { 'patch' } else { 'post' }) --url $url --body "@$tmp" `
+                --headers 'Content-Type=application/json' | Out-Null
+        } finally { Remove-Item $tmp -Force }
+    }
+} else { Invoke-AzRetry -Attempts 6 -DelaySeconds 20 ad app permission admin-consent --id $client.appId | Out-Null }
 Write-Done 'delegated permissions: Snowflake session:role-any + Azure Databricks user_impersonation (admin consent granted)'
 $secretStored = @(Invoke-Az keyvault secret list --vault-name $state.keyVaultName --query "[?name=='foundry-mcp-client-secret']").Count -gt 0
 if ($isNew -or -not $secretStored) {
     $cred = Invoke-Az ad app credential reset --id $client.appId --display-name 'foundry-mcp' --years 1 --append
+    Hide-FromLog $cred.password
     Set-KvSecret 'foundry-mcp-client-secret' $cred.password
     Write-Done 'client secret stored in Key Vault secret foundry-mcp-client-secret'
 } else { Write-Info 'client secret already in Key Vault (foundry-mcp-client-secret)' }
