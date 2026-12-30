@@ -6,11 +6,11 @@ Per run it records: latency, Foundry tokens (in/out/total), MCP calls, MCP paylo
 answer-key numbers, and a fingerprint of the SQL that ran (design A: the run-sql argument; design B: SQL found in
 the agent's payload). Writes state/bench/s5_<timestamp>.csv and prints medians, accuracy and consistency.
 
-  python foundry/chat.py --as cara --agent contoso-orchestrator-a     # once per design, to give OAuth consent
-  python foundry/chat.py --as cara --agent contoso-orchestrator-b
+  python foundry/chat.py --as cara --agent contoso-orchestrator-sql     # once per design, to give OAuth consent
+  python foundry/chat.py --as cara --agent contoso-orchestrator-cortex
   python foundry/bench.py --runs 20
 
-Snowflake-side cost per design: credits on WH_CONTOSO_MCP_SQL (A) vs WH_CONTOSO_AGENTS (B), plus Cortex AI
+Snowflake-side cost per design: credits on CONTOSO_SQL_TOOL_WAREHOUSE (A) vs CONTOSO_AGENTS_WAREHOUSE (B), plus Cortex AI
 credits, from SNOWFLAKE.ACCOUNT_USAGE (lags up to ~3 h) - see README "Spike S5".
 """
 import argparse

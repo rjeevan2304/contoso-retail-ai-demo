@@ -1,6 +1,6 @@
 # Build the proof of concept
 
-Build the proof of concept behind THR985 in your own Azure subscription, Microsoft Entra tenant, Snowflake account and Azure Databricks workspace. Everything is fictional: the company is Contoso, and the data is synthetic and deterministic (seed 42; see the [data generator](../src/data-generator/README.md)).
+Build the proof of concept behind the Contoso retail demo (Microsoft Ignite 2026, session THR985) in your own Azure subscription, Microsoft Entra tenant, Snowflake account and Azure Databricks workspace. Everything is fictional: the company is Contoso, and the data is synthetic and deterministic (seed 42; see the [data generator](../src/data-generator/README.md)).
 
 > [!IMPORTANT]
 > - Use a personal or sandbox tenant and subscription, never your organization's. The scripts create users, groups and app registrations, and grant admin consent.
@@ -27,7 +27,7 @@ Build the proof of concept behind THR985 in your own Azure subscription, Microso
 ## Configure
 1. Copy `config/settings.example.json` to `config/settings.json`.
 2. Fill in `tenantId` (your **personal** Entra tenant ID), `subscriptionId` and `budget.alertEmail`. Add `snowflake.account` (`orgname-accountname`) and `snowflake.adminUser` before phase 4, and `databricks.accountId` after step 55.
-3. Sign in with `scripts/login.ps1`. It uses the PoC's own Azure CLI profile (`~/.azure-contoso-thr985`), so your other sign-ins (for example work) stay untouched. Every script, PowerShell and Python, uses that profile and stops if it's signed in to any tenant other than `tenantId`. Keep one terminal for the PoC.
+3. Sign in with `scripts/login.ps1`. It uses the PoC's own Azure CLI profile (`~/.azure-contoso-demo`), so your other sign-ins (for example work) stay untouched. Every script, PowerShell and Python, uses that profile and stops if it's signed in to any tenant other than `tenantId`. Keep one terminal for the PoC.
 
 Generated values (names with the random suffix, IDs, URLs) go to `state/outputs.json`. Secrets go to `.secrets/` and Key Vault. All of these are git-ignored.
 
@@ -48,7 +48,7 @@ Every step is idempotent: re-run it after fixing a problem. Python steps use the
 | **3 · Foundry setup** | | |
 | 45 | `scripts/45-foundry.ps1` | Foundry resource + project, gpt-5-mini deployment (version pinned; checks your **quota tier** first), App Insights tracing, roles for you and the personas |
 | **4 · Snowflake** | | |
-| SF0 | `python snowflake/keys.py` | Key pairs for your Snowflake admin and `SVC_DATABRICKS_FED`. **Run the printed `ALTER USER` once in Snowsight.** |
+| SF0 | `python snowflake/keys.py` | Key pairs for your Snowflake admin and `DATABRICKS_SERVICE_USER`. **Run the printed `ALTER USER` once in Snowsight.** |
 | SF1 | `python snowflake/run_snowflake.py --only 00 10` | Warehouses (one per consumer), notify-only resource monitor, roles, databases; storage integration + external volumes (`dfs`) |
 | SF2 | `python snowflake/azure_consent_info.py` then `scripts/50-snowflake-consent.ps1` | Admin consent for Snowflake's Azure app, then Storage Blob Delegator (account) + data roles (container) for its service principal. Can take up to an hour. |
 | SF3 | `python snowflake/run_snowflake.py --only 20 30 40 50 60` | Silver and gold Iceberg tables (`COMPATIBLE`), row access + masking, users, External OAuth (Entra) |
@@ -57,7 +57,7 @@ Every step is idempotent: re-run it after fixing a problem. Python steps use the
 | SF6 | `python snowflake/check_answers.py` | Numbers vs the answer key; row access, masking and search grants per persona |
 | **5 · Checkpoint: test the risky parts on Snowflake alone** | | |
 | F2 | Foundry portal | OAuth connections for the three Snowflake MCP servers; add the redirect URLs Foundry shows with `scripts/40-entra-identity.ps1 -RedirectUri <url1>,<url2>`, then run `scripts/foundry-oauth-secret.ps1` |
-| F3 | `python foundry/agents.py` | Creates design A and B (`contoso-orchestrator-a`, `-b`); skips `contoso-orchestrator` until Databricks exists |
+| F3 | `python foundry/agents.py` | Creates design A and B (`contoso-orchestrator-sql`, `contoso-orchestrator-cortex`); skips `contoso-orchestrator` until Databricks exists |
 | C1 | `python foundry/chat.py --as ava`, then `--as ben` | **Spike S2**, OAuth passthrough: Ava's answer covers only the West, Ben's only the East (chat uses design B until Databricks exists) |
 | C2 | `python foundry/bench.py --runs 20` | **Spike S5**: design A vs B as Cara (feeds the session's A vs B slide). Runs before the gateway exists, so both designs call Snowflake directly; see "Spike S5" |
 | $ | Azure portal | **Optional: remove the spending limit.** This PoC doesn't need it: the AI gateway that F1 creates from Foundry (API Management Basic v2) is free for up to 100,000 requests (the PoC used about 3,500), and the rest costs about US$1.20 a day when idle. Remove it only if you use an existing or separately created API Management instance, which is billed by the hour (Basic v2 about $150/month at list price): **Cost Management + Billing** → **My subscriptions** → your Visual Studio subscription → the banner on the overview → **Remove spending limit indefinitely** → choose the payment method → **Finish**. Some Visual Studio subscriptions don't offer this option. |
@@ -65,7 +65,7 @@ Every step is idempotent: re-run it after fixing a problem. Python steps use the
 | C3 | F4 for `MCP_COMMERCIAL_AGENT`, then `python foundry/gateway.py --only contoso-commercial` and `python foundry/agents.py --only contoso-orchestrator` | **Spike S3**: MCP calls through the AI gateway with OAuth passthrough intact; block and unblock the agent in Control Plane |
 | **6 · Databricks** | | |
 | 55 | `scripts/55-databricks-workspace.ps1` | Access Connector (Delegator at account scope, data roles per container) and the Azure Databricks workspace on the **Trial pricing tier** (Premium features; DBUs free for 14 days). Then open the workspace once and copy the **account ID** into settings. **When the trial ends, compute stops** (warehouses fail with `RESOURCE_EXHAUSTED ... exhausted your available credits`) until you upgrade the workspace to Premium: **Upgrade to Premium** on the workspace in the Azure portal, or `az resource update --ids <workspace resource ID> --set sku.name=premium`. It takes about 2 minutes and keeps everything; DBUs are then billed to the subscription. |
-| D1 | `python databricks/setup_platform.py` | Serverless SQL warehouse, storage credential, external locations, Snowflake connection (key pair, via API), **catalog federation** to `sf_core` and `sf_commercial` |
+| D1 | `python databricks/setup_platform.py` | Serverless SQL warehouse, storage credential, external locations, Snowflake connection (key pair, via API), **catalog federation** to `snowflake_core` and `snowflake_commercial` |
 | D2 | `python databricks/setup_account.py` | Entra groups and people in via automatic identity management; workspace access with the **consumer access** entitlement; notify-only budget |
 | D3 | `python databricks/run_databricks.py` | Catalogs, bronze volumes, silver, gold (joined to Snowflake's core), governed views over Snowflake's sales, row filters, grants |
 | D4 | `python databricks/setup_genie.py` | Genie agents *Contoso Demand Forecast* and *Contoso Supply Chain*, shared with the groups; MCP URLs saved to state. Each space has a curated example SQL for the question the Part B orchestrator asks (`GENIE_QUESTIONS` in `python/poc_common.py`). Turns on the **Managed MCP Servers** preview the MCP endpoints need (workspace setting `managed_mcp_servers`; in the UI: your user name → **Previews**), then calls both endpoints to check they answer. Re-running updates the spaces in place (same IDs and MCP URLs). |
@@ -88,7 +88,7 @@ F2 to F4 are done in two passes: the Snowflake servers at the checkpoint (phase 
 
 **F1 · AI gateway**
 - In the Foundry portal (new experience), select **Manage → AI Gateway → Add AI Gateway**. Select the Foundry resource, choose **Create new** (API Management Basic v2; the CLI can't create v2 tiers yet), name the gateway and select **Add**. Wait until its status is **Enabled** (5–10 minutes). Created this way, the instance is free for up to 100,000 requests; in 5 days the PoC's billing showed no API Management charges.
-- The project existed before the gateway, so add it: select the gateway's name, find `contoso-thr985` and select **Add project to gateway** (Gateway status → **Enabled**). Only projects on a gateway can register custom agents.
+- The project existed before the gateway, so add it: select the gateway's name, find `contoso-agents` and select **Add project to gateway** (Gateway status → **Enabled**). Only projects on a gateway can register custom agents.
 - Nothing that works changes: the gateway mediates only MCP tools created after it exists, and our connections are older, so they keep calling Snowflake and Databricks directly until a proxy URL is set (F4).
 
 **F2 · OAuth connections**
@@ -105,11 +105,11 @@ F2 to F4 are done in two passes: the Snowflake servers at the checkpoint (phase 
 - Foundry shows a redirect URL for each connection. Add them with `scripts/40-entra-identity.ps1 -RedirectUri <url1>,<url2>`; new URLs are added to the existing ones. Then run `scripts/foundry-oauth-secret.ps1` (safe to re-run; it leaves the redirect URLs as they are).
 
 **F3 · Agents**
-- `python foundry/agents.py` creates every agent whose connections exist and skips the rest with the reason. At the checkpoint that's design A and B (`contoso-orchestrator-a`, `-b`; Part A and S5, commercial only); in phase 7 it adds `contoso-orchestrator` (Part B: all four data-product agents). Re-run it whenever connections or proxy URLs change.
+- `python foundry/agents.py` creates every agent whose connections exist and skips the rest with the reason. At the checkpoint that's design A and B (`contoso-orchestrator-sql`, `contoso-orchestrator-cortex`; Part A and S5, commercial only); in phase 7 it adds `contoso-orchestrator` (Part B: all four data-product agents). Re-run it whenever connections or proxy URLs change.
 
 **F4 · Control Plane**
 - The project needs Application Insights before you register anything (step 45 connects it; check **Manage → Project details → Connected resources → AppInsights**). If you connect it later, register the agents again.
-- **Operate → Overview → Register asset**: register each data-product MCP endpoint as a custom agent. **Agent URL** = the MCP server URL (as in the F2 table), **Protocol** = HTTP, **Project** = `contoso-thr985`, **Agent name** = the tool's label (`contoso-commercial`, `contoso-loyalty`, `contoso-demand-forecast`, `contoso-supply-chain`), plus a description. Start with the commercial agent (spike S3), then the other three.
+- **Operate → Overview → Register asset**: register each data-product MCP endpoint as a custom agent. **Agent URL** = the MCP server URL (as in the F2 table), **Protocol** = HTTP, **Project** = `contoso-agents`, **Agent name** = the tool's label (`contoso-commercial`, `contoso-loyalty`, `contoso-demand-forecast`, `contoso-supply-chain`), plus a description. Start with the commercial agent (spike S3), then the other three.
 - Then run `python foundry/gateway.py`. It finds each registered endpoint's gateway URL in API Management and points the matching connection at it. Foundry sends an MCP tool's calls to the URL stored in its project connection, not to the tool's server URL, so this is what puts the calls behind the gateway. Credentials and redirect URLs stay as they are, so nobody consents again. `--only <label>` limits it to some agents, and `--direct` points them back at Snowflake and Databricks. Then run `python foundry/agents.py --only contoso-orchestrator` (`--only` keeps designs A and B as benchmarked). The commercial connection is shared with design B, so design B goes through the gateway too.
 - No API Management subscription key is needed: Control Plane creates the API with `subscriptionRequired: false`, and the gateway forwards the `Authorization` header unchanged (verified 2026-11-03 with a key-pair token through the gateway).
 - Verified 2026-11-03 for `contoso-commercial`: Foundry → gateway → Snowflake, and Snowflake still sees the person (`AVA@…`, role `ANALYST_WEST`). The answer is unchanged. Block and Unblock take effect within seconds of Control Plane writing the policy (Unblock: policy at 21:55:59 UTC, first `200` at 21:56:01). The gateway's request metrics lag by about two minutes.
@@ -137,14 +137,14 @@ F2 to F4 are done in two passes: the Snowflake servers at the checkpoint (phase 
 
 ## Spike S5 — design A vs B
 - Runs at the checkpoint (phase 5), before the AI gateway exists: it needs only Snowflake, and both designs call Snowflake directly. Once the commercial connection points at the gateway (step C3), design B goes through the gateway too (same connection) and design A doesn't.
-- Run `python foundry/chat.py --as cara --agent contoso-orchestrator-a`, then the same with `-b` (gives consent), then `python foundry/bench.py --runs 20`.
+- Run `python foundry/chat.py --as cara --agent contoso-orchestrator-sql`, then the same with `contoso-orchestrator-cortex` (gives consent), then `python foundry/bench.py --runs 20`.
 - The CSV and summary land in `state/bench/` and cover accuracy, latency, Foundry tokens, MCP payload size and distinct SQL per question.
 - The recorded results (2026-10-25) used designs A and B at v2. On 2026-11-02 design B was republished (v3) so its Snowflake agent call stays synchronous (see "Snowflake agent tools have an async mode" in the [design notes](../docs/README.md#design-notes)). Its answers are unchanged, but the agent's reply has grown to about 76K characters, so one call now takes about 50 s and 23K Foundry tokens. Re-run the benchmark before you quote B's latency or tokens. Design A is still the benchmarked v2.
 - Snowflake side, after about 3 hours (ACCOUNT_USAGE lag):
 
 ```sql
 SELECT warehouse_name, SUM(credits_used) FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
-WHERE start_time > DATEADD(day, -1, CURRENT_TIMESTAMP()) AND warehouse_name IN ('WH_CONTOSO_MCP_SQL', 'WH_CONTOSO_AGENTS')
+WHERE start_time > DATEADD(day, -1, CURRENT_TIMESTAMP()) AND warehouse_name IN ('CONTOSO_SQL_TOOL_WAREHOUSE', 'CONTOSO_AGENTS_WAREHOUSE')
 GROUP BY 1;
 SELECT service_type, SUM(credits_used) FROM SNOWFLAKE.ACCOUNT_USAGE.METERING_HISTORY
 WHERE start_time > DATEADD(day, -1, CURRENT_TIMESTAMP()) GROUP BY 1;   -- Cortex AI usage shows as its own service type

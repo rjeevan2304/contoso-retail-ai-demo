@@ -27,8 +27,8 @@ try {
 
 Write-Step 'Budget'
 try {
-    Invoke-Az rest --method delete --url "https://management.azure.com/subscriptions/$($state.subscriptionId)/providers/Microsoft.Consumption/budgets/budget-contoso-thr985?api-version=2023-05-01" | Out-Null
-    Write-Done 'budget-contoso-thr985'
+    Invoke-Az rest --method delete --url "https://management.azure.com/subscriptions/$($state.subscriptionId)/providers/Microsoft.Consumption/budgets/contoso-demo-budget?api-version=2023-05-01" | Out-Null
+    Write-Done 'contoso-demo-budget'
 } catch { Write-Warn 'budget not found' }
 
 if ($RemoveEntra) {

@@ -15,7 +15,7 @@ from databricks.sdk.errors import DatabricksError
 from databricks.sdk.service import billing, iam
 
 pc = dbx.pc
-BUDGET_NAME = "contoso-thr985"
+BUDGET_NAME = "contoso-demo-budget"
 
 
 def resolve_identities(w) -> dict:

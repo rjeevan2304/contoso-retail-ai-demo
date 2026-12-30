@@ -48,7 +48,7 @@ def main() -> None:
     promo, start, end, wh = v["PROMO_ID"], v["DEMO_WEEK_START"], v["DEMO_WEEK_END"], v["WAREHOUSE"]
     if not re.fullmatch(r"[A-Z0-9-]+", promo):
         sys.exit(f"Unexpected promo id {promo!r}")
-    hk = f"""SELECT region, total_units, total_net_sales FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.SV_COMMERCIAL
+    hk = f"""SELECT region, total_units, total_net_sales FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW
              DIMENSIONS sales.region METRICS sales.total_units, sales.total_net_sales
              WHERE sales.promo_id = '{promo}') ORDER BY region"""
     expected_hk = {r["region"]: r for r in key["q1_promo_performance_by_region"]}
@@ -74,7 +74,7 @@ def main() -> None:
             bad = [r["region"] for r in key[k] if int(got.get(r["region"], (0, -1))[1]) != int(r["actual_units"])]
             check(f"Demo-week units by region, {label}", not bad, f"mismatch: {bad}" if bad else "4 regions match")
 
-        loyalty = rows(cur, f"""WITH weekly AS (SELECT * FROM SEMANTIC_VIEW(LOYALTY.GOLD.SV_LOYALTY
+        loyalty = rows(cur, f"""WITH weekly AS (SELECT * FROM SEMANTIC_VIEW(LOYALTY.GOLD.LOYALTY_SEMANTIC_VIEW
                 DIMENSIONS activity.home_region, activity.loyalty_tier, activity.week_start_date
                 METRICS activity.total_visits
                 WHERE activity.week_start_date BETWEEN '{v['PRIOR_4WK_START']}'::DATE AND '{start}'::DATE))
@@ -101,11 +101,11 @@ def main() -> None:
         check("Ben sees only East sales", regions == {"East"}, str(sorted(regions)))
         notes = {r[0] for r in rows(cur, "SELECT DISTINCT region FROM COMMERCIAL.GOLD.FIELD_NOTES")}
         check("Ben sees only East + company-wide notes", notes <= {"East", "All"} and "East" in notes, str(sorted(notes)))
-        denied, why = fails(cur, """SELECT SNOWFLAKE.CORTEX.SEARCH_PREVIEW('COMMERCIAL.GOLD.CSS_FIELD_NOTES_WEST',
+        denied, why = fails(cur, """SELECT SNOWFLAKE.CORTEX.SEARCH_PREVIEW('COMMERCIAL.GOLD.FIELD_NOTES_SEARCH_WEST',
                                     '{"query": "PO-4471", "columns": ["note_id"], "limit": 1}')""")
         check("Ben can't query the West field-notes index", denied, why)
 
-        as_role(cur, "FED_READER", "WH_CONTOSO_FED")
+        as_role(cur, "DATABRICKS_READER", "CONTOSO_DATABRICKS_WAREHOUSE")
         denied, why = fails(cur, "SELECT COUNT(*) FROM COMMERCIAL.GOLD.FIELD_NOTES")
         check("Federation role can't read field notes", denied, why)
 

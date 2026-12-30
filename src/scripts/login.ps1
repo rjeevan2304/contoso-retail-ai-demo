@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 <#
-.SYNOPSIS  Signs in to your PERSONAL tenant in the PoC's own Azure CLI profile (~/.azure-contoso-thr985). Your other
+.SYNOPSIS  Signs in to your PERSONAL tenant in the PoC's own Azure CLI profile (~/.azure-contoso-demo). Your other
            sign-ins (for example work) stay untouched, and every script stops if this profile is signed in to any
            tenant other than settings.tenantId. Run it once per machine, and again when a script says to.
 #>

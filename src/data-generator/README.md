@@ -1,4 +1,4 @@
-# Contoso Retail — synthetic data for THR985
+# Contoso Retail — synthetic data for the demo
 
 Deterministic, fictitious retail data for the demo. Every name, email (`example.com`) and phone number (`555-01xx`) is made up.
 

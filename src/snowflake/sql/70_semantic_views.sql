@@ -6,7 +6,7 @@
 USE ROLE COMMERCIAL_OWNER;
 USE WAREHOUSE {{WAREHOUSE}};
 
-CREATE OR REPLACE SEMANTIC VIEW COMMERCIAL.GOLD.SV_COMMERCIAL
+CREATE OR REPLACE SEMANTIC VIEW COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW
   TABLES (
     sales AS COMMERCIAL.GOLD.FACT_SALES_DAILY
       PRIMARY KEY (sales_date, store_id, sku)
@@ -81,27 +81,27 @@ CREATE OR REPLACE SEMANTIC VIEW COMMERCIAL.GOLD.SV_COMMERCIAL
     hk_by_region AS (
       QUESTION 'Holiday Kickoff units and net sales by region last week'
       ONBOARDING_QUESTION TRUE
-      SQL 'SELECT region, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.SV_COMMERCIAL DIMENSIONS sales.region METRICS sales.total_units, sales.total_net_sales WHERE sales.promo_id = ''{{PROMO_ID}}'') ORDER BY region'
+      SQL 'SELECT region, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW DIMENSIONS sales.region METRICS sales.total_units, sales.total_net_sales WHERE sales.promo_id = ''{{PROMO_ID}}'') ORDER BY region'
     ),
     hk_by_store AS (
       QUESTION 'How did Holiday Kickoff sell by store in my region last week?'
       ONBOARDING_QUESTION TRUE
-      SQL 'SELECT store_id, store_name, store_format, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.SV_COMMERCIAL DIMENSIONS stores.store_id, stores.store_name, stores.store_format METRICS sales.total_units, sales.total_net_sales WHERE sales.promo_id = ''{{PROMO_ID}}'') ORDER BY store_id'
+      SQL 'SELECT store_id, store_name, store_format, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW DIMENSIONS stores.store_id, stores.store_name, stores.store_format METRICS sales.total_units, sales.total_net_sales WHERE sales.promo_id = ''{{PROMO_ID}}'') ORDER BY store_id'
     ),
     hk_by_sku AS (
       QUESTION 'Which products were in Holiday Kickoff and how did each sell?'
-      SQL 'SELECT sku, product_name, brand, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.SV_COMMERCIAL DIMENSIONS products.sku, products.product_name, products.brand METRICS sales.total_units, sales.total_net_sales WHERE sales.promo_id = ''{{PROMO_ID}}'') ORDER BY sku'
+      SQL 'SELECT sku, product_name, brand, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW DIMENSIONS products.sku, products.product_name, products.brand METRICS sales.total_units, sales.total_net_sales WHERE sales.promo_id = ''{{PROMO_ID}}'') ORDER BY sku'
     ),
     beverages_last_week AS (
       QUESTION 'Beverage units and net sales by region last week'
-      SQL 'SELECT region, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.SV_COMMERCIAL DIMENSIONS sales.region METRICS sales.total_units, sales.total_net_sales WHERE products.category = ''Beverages'' AND sales.week_start_date = ''{{DEMO_WEEK_START}}''::DATE) ORDER BY region'
+      SQL 'SELECT region, total_units, ROUND(total_net_sales, 0) AS net_sales_usd FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW DIMENSIONS sales.region METRICS sales.total_units, sales.total_net_sales WHERE products.category = ''Beverages'' AND sales.week_start_date = ''{{DEMO_WEEK_START}}''::DATE) ORDER BY region'
     )
   );
 
-GRANT SELECT ON SEMANTIC VIEW COMMERCIAL.GOLD.SV_COMMERCIAL TO ROLE DATA_READER;
+GRANT SELECT ON SEMANTIC VIEW COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW TO ROLE DATA_READER;
 
 USE ROLE LOYALTY_OWNER;
-CREATE OR REPLACE SEMANTIC VIEW LOYALTY.GOLD.SV_LOYALTY
+CREATE OR REPLACE SEMANTIC VIEW LOYALTY.GOLD.LOYALTY_SEMANTIC_VIEW
   TABLES (
     activity AS LOYALTY.GOLD.FACT_MEMBER_WEEKLY
       PRIMARY KEY (week_start_date, member_id)
@@ -142,14 +142,14 @@ CREATE OR REPLACE SEMANTIC VIEW LOYALTY.GOLD.SV_LOYALTY
     visits_vs_prior_4wk AS (
       QUESTION 'Did Holiday Kickoff week hurt our loyal customers? Visits last week versus the prior 4-week average by region and tier'
       ONBOARDING_QUESTION TRUE
-      SQL 'WITH weekly AS (SELECT * FROM SEMANTIC_VIEW(LOYALTY.GOLD.SV_LOYALTY DIMENSIONS activity.home_region, activity.loyalty_tier, activity.week_start_date METRICS activity.total_visits WHERE activity.week_start_date BETWEEN ''{{PRIOR_4WK_START}}''::DATE AND ''{{DEMO_WEEK_START}}''::DATE)) SELECT home_region, loyalty_tier, SUM(IFF(week_start_date = ''{{DEMO_WEEK_START}}''::DATE, total_visits, 0)) AS last_week_visits, SUM(IFF(week_start_date < ''{{DEMO_WEEK_START}}''::DATE, total_visits, 0)) / 4 AS prior_4wk_avg_visits, ROUND((last_week_visits / NULLIF(prior_4wk_avg_visits, 0) - 1) * 100, 1) AS visits_change_pct FROM weekly GROUP BY home_region, loyalty_tier ORDER BY home_region, loyalty_tier'
+      SQL 'WITH weekly AS (SELECT * FROM SEMANTIC_VIEW(LOYALTY.GOLD.LOYALTY_SEMANTIC_VIEW DIMENSIONS activity.home_region, activity.loyalty_tier, activity.week_start_date METRICS activity.total_visits WHERE activity.week_start_date BETWEEN ''{{PRIOR_4WK_START}}''::DATE AND ''{{DEMO_WEEK_START}}''::DATE)) SELECT home_region, loyalty_tier, SUM(IFF(week_start_date = ''{{DEMO_WEEK_START}}''::DATE, total_visits, 0)) AS last_week_visits, SUM(IFF(week_start_date < ''{{DEMO_WEEK_START}}''::DATE, total_visits, 0)) / 4 AS prior_4wk_avg_visits, ROUND((last_week_visits / NULLIF(prior_4wk_avg_visits, 0) - 1) * 100, 1) AS visits_change_pct FROM weekly GROUP BY home_region, loyalty_tier ORDER BY home_region, loyalty_tier'
     )
   );
 
-GRANT SELECT ON SEMANTIC VIEW LOYALTY.GOLD.SV_LOYALTY TO ROLE LOYALTY_READER;
+GRANT SELECT ON SEMANTIC VIEW LOYALTY.GOLD.LOYALTY_SEMANTIC_VIEW TO ROLE LOYALTY_READER;
 
 -- Smoke test as the owner (sees every region): expect the answer-key numbers for Holiday Kickoff.
 USE ROLE COMMERCIAL_OWNER;
-SELECT * FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.SV_COMMERCIAL
+SELECT * FROM SEMANTIC_VIEW(COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW
   DIMENSIONS sales.region METRICS sales.total_units, sales.total_net_sales
   WHERE sales.promo_id = '{{PROMO_ID}}') ORDER BY region;

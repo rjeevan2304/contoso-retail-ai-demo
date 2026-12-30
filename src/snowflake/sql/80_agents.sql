@@ -44,28 +44,28 @@ tools:
       description: "Field notes from South stores, the South DC and company-wide notes."
 tool_resources:
   CommercialAnalyst:
-    semantic_view: "COMMERCIAL.GOLD.SV_COMMERCIAL"
+    semantic_view: "COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW"
     execution_environment:
       type: "warehouse"
-      warehouse: "WH_CONTOSO_AGENTS"
+      warehouse: "CONTOSO_AGENTS_WAREHOUSE"
       query_timeout: 60
   FieldNotesWest:
-    search_service: "COMMERCIAL.GOLD.CSS_FIELD_NOTES_WEST"
+    search_service: "COMMERCIAL.GOLD.FIELD_NOTES_SEARCH_WEST"
     max_results: 5
     id_column: "note_id"
     title_column: "topic"
   FieldNotesEast:
-    search_service: "COMMERCIAL.GOLD.CSS_FIELD_NOTES_EAST"
+    search_service: "COMMERCIAL.GOLD.FIELD_NOTES_SEARCH_EAST"
     max_results: 5
     id_column: "note_id"
     title_column: "topic"
   FieldNotesCentral:
-    search_service: "COMMERCIAL.GOLD.CSS_FIELD_NOTES_CENTRAL"
+    search_service: "COMMERCIAL.GOLD.FIELD_NOTES_SEARCH_CENTRAL"
     max_results: 5
     id_column: "note_id"
     title_column: "topic"
   FieldNotesSouth:
-    search_service: "COMMERCIAL.GOLD.CSS_FIELD_NOTES_SOUTH"
+    search_service: "COMMERCIAL.GOLD.FIELD_NOTES_SEARCH_SOUTH"
     max_results: 5
     id_column: "note_id"
     title_column: "topic"
@@ -97,10 +97,10 @@ tools:
       description: "Loyalty member visits, active members, member sales, beverage sales and promotion redemptions by week, region, tier and home store."
 tool_resources:
   LoyaltyAnalyst:
-    semantic_view: "LOYALTY.GOLD.SV_LOYALTY"
+    semantic_view: "LOYALTY.GOLD.LOYALTY_SEMANTIC_VIEW"
     execution_environment:
       type: "warehouse"
-      warehouse: "WH_CONTOSO_AGENTS"
+      warehouse: "CONTOSO_AGENTS_WAREHOUSE"
       query_timeout: 60
 $$;
 

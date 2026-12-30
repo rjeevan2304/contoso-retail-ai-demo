@@ -11,8 +11,8 @@ from databricks.sdk.errors import DatabricksError, NotFound, PermissionDenied
 
 UC = "/api/2.1/unity-catalog"
 OWN = ["demand_forecast", "supply_chain"]           # catalogs with schemas, tables, views, functions and volumes
-FOREIGN = ["sf_core", "sf_commercial"]              # their content belongs to Snowflake
-LOCATIONS = ["ext_landing", "ext_demand_forecast", "ext_supply_chain", "ext_uc_federation", "ext_sf_core", "ext_sf_commercial"]
+FOREIGN = ["snowflake_core", "snowflake_commercial"]              # their content belongs to Snowflake
+LOCATIONS = ["landing_storage", "demand_forecast_storage", "supply_chain_storage", "metadata_cache_storage", "snowflake_core_storage", "snowflake_commercial_storage"]
 
 
 def main() -> None:

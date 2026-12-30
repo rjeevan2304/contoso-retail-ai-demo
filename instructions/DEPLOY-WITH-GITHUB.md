@@ -14,6 +14,39 @@ Use a personal or sandbox tenant only. The workflow creates users and apps, and 
 | 4 · Foundry agents | Five MCP connections and the three orchestrators |
 | 5 · AI gateway | API Management (Developer tier) with one route per agent, and the orchestrator pointed at it |
 
+## What the names mean
+
+Contoso is the pretend retail company in the demo. `…` is your `NAME_SUFFIX`.
+
+| Name | What it is |
+|---|---|
+| **Azure** | |
+| `contoso-retail-demo` | Resource group that holds everything in Azure |
+| `contosodata…` | Storage account with all the data files |
+| `contoso-secrets-…` | Key Vault with passwords and keys |
+| `contoso-foundry-…` / `contoso-agents` | Foundry resource and the project with the agents |
+| `contoso-ai-gateway-…` | API Management, the gateway in front of the agents |
+| `contoso-databricks-…` | Databricks workspace |
+| `contoso-databricks-storage-access-…` | Identity that lets Databricks read and write the storage |
+| `contoso-logs-…` / `contoso-monitoring-…` | Logs and traces |
+| **Foundry agents** | |
+| `contoso-orchestrator` | The main agent: sends each question to the right Snowflake or Databricks agent |
+| `contoso-orchestrator-sql` | Comparison agent: writes SQL on Snowflake itself |
+| `contoso-orchestrator-cortex` | Comparison agent: asks Snowflake's Cortex agent |
+| **Snowflake** | |
+| `CORE`, `COMMERCIAL`, `LOYALTY`, `GOVERNANCE` | Databases: shared lists, sales, members, access rules |
+| `CONTOSO_…_WAREHOUSE` | Compute, one per use: loading, agents, SQL tool, Databricks |
+| `CONTOSO_…_STORAGE` | Links from Snowflake to the Azure storage |
+| `COMMERCIAL_SEMANTIC_VIEW`, `LOYALTY_SEMANTIC_VIEW` | Business meaning of the tables, used by the agents |
+| `REGION_ROW_ACCESS` | Rule that shows each person only their region |
+| `CONTOSO_ENTRA_SIGN_IN` | Lets Snowflake accept Microsoft sign-ins |
+| `DATABRICKS_SERVICE_USER`, `DATABRICKS_READER` | User and role that Databricks reads Snowflake with |
+| **Databricks** | |
+| `snowflake_core`, `snowflake_commercial` | Snowflake's databases, seen from Databricks |
+| `demand_forecast`, `supply_chain` | Databricks' own data |
+| `snowflake_connection`, `contoso_storage_credential` | How Databricks signs in to Snowflake and the storage |
+| `region_row_filter` | Same region rule as in Snowflake |
+
 ## What it can't do
 
 - **Create your Snowflake or Databricks account.** Both must exist first. Snowflake must be an Enterprise account on Azure East US 2 with a payment card added.
@@ -23,29 +56,29 @@ Use a personal or sandbox tenant only. The workflow creates users and apps, and 
 ## One-time setup
 
 ### 1. Create the workflow's identity
-1. Azure portal → **Microsoft Entra ID** → **App registrations** → **New registration**. Name it `github-thr985-deploy`. Copy the **Application (client) ID**.
+1. Azure portal → **Microsoft Entra ID** → **App registrations** → **New registration**. Name it `contoso-demo-deploy`. Copy the **Application (client) ID**.
 2. **Certificates & secrets** → **Federated credentials** → **Add credential** → **Other issuer**:
 
 | Field | Value |
 |---|---|
 | Issuer | `https://token.actions.githubusercontent.com` |
-| Subject identifier | `repo:OWNER@OWNER_ID/REPO@REPO_ID:environment:thr985` |
-| Name | `github-thr985` |
+| Subject identifier | `repo:OWNER@OWNER_ID/REPO@REPO_ID:environment:contoso-demo` |
+| Name | `contoso-demo-github` |
 | Audience | Keep the default |
 
-GitHub adds the two ID numbers for repositories created after July 15, 2026. Older repositories use `repo:OWNER/REPO:environment:thr985`. If the value is wrong, the first run fails and prints the exact one to use.
+GitHub adds the two ID numbers for repositories created after July 15, 2026. Older repositories use `repo:OWNER/REPO:environment:contoso-demo`. If the value is wrong, the first run fails and prints the exact one to use.
 
 ### 2. Give it access
-1. **Microsoft Entra ID** → **Roles and administrators** → assign **User Administrator** and **Application Administrator** to `github-thr985-deploy`.
+1. **Microsoft Entra ID** → **Roles and administrators** → assign **User Administrator** and **Application Administrator** to `contoso-demo-deploy`.
 2. **Subscriptions** → your subscription → **Access control (IAM)** → **Add role assignment** → **Privileged administrator roles** → **Owner** → select the app. Under **Conditions**, allow it to assign all roles.
 3. [Databricks account console](https://accounts.azuredatabricks.net) → **User management** → **Service principals** → **Add service principal** → **Microsoft Entra ID managed** → paste the client ID. On its **Roles** tab, turn on **Account admin**.
 4. Only if you already built the demo by hand: **Catalog** → your East US 2 metastore → **Metastore Admin** → **Edit** → select the service principal. The workflow then takes over ownership of the demo's Databricks objects.
 
-This identity is powerful. Only the `thr985` environment on your deployment branch can use it, so don't give anyone else write access to the repository.
+This identity is powerful. Only the `contoso-demo` environment on your deployment branch can use it, so don't give anyone else write access to the repository.
 
 ### 3. Set up GitHub
 1. **Settings** → **General** → **Default branch**: choose the branch that contains this workflow. The **Run workflow** button only appears for the default branch.
-2. **Settings** → **Environments** → **New environment** → `thr985`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add only that branch.
+2. **Settings** → **Environments** → **New environment** → `contoso-demo`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add only that branch.
 3. In the environment, add these **secrets**:
 
 | Secret | Value |
@@ -59,7 +92,7 @@ This identity is powerful. Only the `thr985` environment on your deployment bran
 | `SNOWFLAKE_ADMIN_USER` | Your Snowflake admin user name |
 | `DATABRICKS_ACCOUNT_ID` | From the account console's user menu |
 
-4. Add this environment **variable**: `NAME_SUFFIX`, 3-8 lowercase letters or digits. It makes resource names unique. To update an existing copy, use the ending of its resource names, such as `abc123` from `kv-contoso-abc123`.
+4. Add this environment **variable**: `NAME_SUFFIX`, 3-8 lowercase letters or digits. It makes resource names unique. To update an existing copy, use the ending of its resource names, such as `abc123` from `contoso-secrets-abc123`.
 5. Open the **Actions** tab and enable workflows. GitHub turns them off in a new fork.
 
 Optional variables: `FOUNDRY_MODEL` and `FOUNDRY_MODEL_VERSION` (default `gpt-4.1-mini`, `2025-04-14`), `CORTEX_AGENT_MODEL` (default `openai-gpt-5-mini`) and `DATABRICKS_SKU` (`trial` or `premium`, default `trial`).
@@ -74,7 +107,7 @@ If a job fails for another reason, fix the cause and select **Re-run failed jobs
 
 ## After the first run
 
-1. Get each demo user's password from Key Vault: `entra-ava-password`, `entra-ben-password` and `entra-cara-password`. Your network must be on the Key Vault's firewall list.
+1. Get each demo user's password from the `contoso-secrets-…` Key Vault: `entra-ava-password`, `entra-ben-password` and `entra-cara-password`. Your network must be on the Key Vault's firewall list. Users that existed before the first run keep their old passwords.
 2. In a private window, sign in to [Foundry](https://ai.azure.com) as Ava and set up MFA.
 3. Open `contoso-orchestrator`, ask a question, and approve each connection.
 4. Repeat for Ben and Cara.

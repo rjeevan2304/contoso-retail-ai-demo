@@ -4,10 +4,10 @@ servers with OAuth identity passthrough, so each person gets only their data. Al
 
   python foundry/chat.py --as ava                       # the Demo 2 question to the default agent (below)
   python foundry/chat.py --as ben "How did Holiday Kickoff do last week in my region, and why?"
-  python foundry/chat.py --as cara --agent contoso-orchestrator-a "Holiday Kickoff units and net sales by region"
+  python foundry/chat.py --as cara --agent contoso-orchestrator-sql "Holiday Kickoff units and net sales by region"
   python foundry/chat.py --as ben --check               # pre-flight: every MCP server lists tools for Ben (cheap)
 
-Default agent: design B (contoso-orchestrator-b, Snowflake only) at the Snowflake checkpoint; contoso-orchestrator
+Default agent: design B (contoso-orchestrator-cortex, Snowflake only) at the Snowflake checkpoint; contoso-orchestrator
 once Databricks is built. The first run per person and MCP connection prints a consent link: open it in a private
 window signed in as that person, accept, then press Enter here (one link at a time - a person new to the
 orchestrator gets up to four in a row). The first run per person also opens a browser sign-in; it is cached

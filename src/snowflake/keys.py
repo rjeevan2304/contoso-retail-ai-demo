@@ -2,7 +2,7 @@
 """Creates the RSA key pairs used for Snowflake key-pair authentication (no passwords anywhere):
 
   admin - your Snowflake admin user, used by run_snowflake.py
-  fed   - SVC_DATABRICKS_FED, the least-privileged service user behind the Databricks connection (war story B)
+  fed   - DATABRICKS_SERVICE_USER, the least-privileged service user behind the Databricks connection (war story B)
 
 Private keys are written to .secrets/ (git-ignored) and copied to Key Vault. Prints the one-time ALTER USER statement
 to run in Snowsight for your admin user. Safe to re-run: existing keys are kept, and on another machine (or in the

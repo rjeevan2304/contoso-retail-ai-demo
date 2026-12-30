@@ -13,8 +13,8 @@ from databricks.sdk.service import sql as dbsql
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 import poc_common as pc  # noqa: E402
 
-CONNECTION = "snowflake_contoso"
-CREDENTIAL = "cred_contoso_adls"
+CONNECTION = "snowflake_connection"
+CREDENTIAL = "contoso_storage_credential"
 DONE = (dbsql.StatementState.SUCCEEDED, dbsql.StatementState.FAILED, dbsql.StatementState.CANCELED,
         dbsql.StatementState.CLOSED)
 

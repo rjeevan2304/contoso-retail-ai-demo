@@ -23,7 +23,7 @@ CREATE OR REPLACE MCP SERVER COMMERCIAL.GOLD.MCP_COMMERCIAL_SQL
 tools:
   - name: "commercial-semantic-view"
     type: "CORTEX_ANALYST_MESSAGE"
-    identifier: "COMMERCIAL.GOLD.SV_COMMERCIAL"
+    identifier: "COMMERCIAL.GOLD.COMMERCIAL_SEMANTIC_VIEW"
     title: "Commercial semantic view"
     description: "Turns a business question about sales and promotions into SQL over the commercial semantic view. Returns the SQL; it does not run it."
   - name: "run-sql"
@@ -33,7 +33,7 @@ tools:
     config:
       read_only: true
       query_timeout: 60
-      warehouse: "WH_CONTOSO_MCP_SQL"
+      warehouse: "CONTOSO_SQL_TOOL_WAREHOUSE"
 $$;
 GRANT USAGE ON MCP SERVER COMMERCIAL.GOLD.MCP_COMMERCIAL_SQL TO ROLE DATA_READER;
 

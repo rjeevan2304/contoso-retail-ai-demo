@@ -1,5 +1,5 @@
 -- Step 40 · Governance, owned by GOVERNANCE_ADMIN (separation of duties: product owners can't change policies).
---   * RAP_REGION: one row access policy for every regional table. The role -> region rules are written in the policy
+--   * REGION_ROW_ACCESS: one row access policy for every regional table. The role -> region rules are written in the policy
 --     itself (no mapping-table lookup), so Cortex Search can index FIELD_NOTES - see the note at the policy.
 --     Region 'All' (company-wide field notes) is visible to everyone who can read the table.
 --   * Masking on loyalty PII: only LOYALTY_STEWARD (and the product owner) see clear values.
@@ -12,12 +12,12 @@ USE WAREHOUSE {{WAREHOUSE}};
 -- contains ANY subquery: the usual mapping-table lookup (EXISTS or IN), even wrapped in a memoizable function (tested
 -- 2026-10-17). So the rules are plain IS_ROLE_IN_SESSION checks, which also count inherited roles:
 --   * every region: HQ analysts, the loyalty steward, admins, the product owners - COMMERCIAL_OWNER builds the
---     per-region search services, which index what the owner sees - and FED_READER (Databricks narrows access again
+--     per-region search services, which index what the owner sees - and DATABRICKS_READER (Databricks narrows access again
 --     with its own governed views, war story B)
 --   * one region: ANALYST_WEST (Ava), ANALYST_EAST (Ben)
 -- The argument is named row_region so it can't be confused with a column name.
-CREATE ROW ACCESS POLICY IF NOT EXISTS GOVERNANCE.POLICIES.RAP_REGION AS (row_region STRING) RETURNS BOOLEAN -> FALSE;
-ALTER ROW ACCESS POLICY GOVERNANCE.POLICIES.RAP_REGION SET BODY ->
+CREATE ROW ACCESS POLICY IF NOT EXISTS GOVERNANCE.POLICIES.REGION_ROW_ACCESS AS (row_region STRING) RETURNS BOOLEAN -> FALSE;
+ALTER ROW ACCESS POLICY GOVERNANCE.POLICIES.REGION_ROW_ACCESS SET BODY ->
   row_region = 'All'
   OR IS_ROLE_IN_SESSION('ANALYST_HQ')
   OR IS_ROLE_IN_SESSION('LOYALTY_STEWARD')
@@ -25,10 +25,10 @@ ALTER ROW ACCESS POLICY GOVERNANCE.POLICIES.RAP_REGION SET BODY ->
   OR IS_ROLE_IN_SESSION('CORE_OWNER')
   OR IS_ROLE_IN_SESSION('COMMERCIAL_OWNER')
   OR IS_ROLE_IN_SESSION('LOYALTY_OWNER')
-  OR IS_ROLE_IN_SESSION('FED_READER')
+  OR IS_ROLE_IN_SESSION('DATABRICKS_READER')
   OR (row_region = 'West' AND IS_ROLE_IN_SESSION('ANALYST_WEST'))
   OR (row_region = 'East' AND IS_ROLE_IN_SESSION('ANALYST_EAST'));
-ALTER ROW ACCESS POLICY GOVERNANCE.POLICIES.RAP_REGION SET COMMENT = 'Rows by region; rules in the body (no subquery, so Cortex Search can index FIELD_NOTES)';
+ALTER ROW ACCESS POLICY GOVERNANCE.POLICIES.REGION_ROW_ACCESS SET COMMENT = 'Rows by region; rules in the body (no subquery, so Cortex Search can index FIELD_NOTES)';
 -- Earlier versions of this file looked the rules up in a mapping table.
 DROP TABLE IF EXISTS GOVERNANCE.POLICIES.REGION_ROLE_MAP;
 
@@ -56,16 +56,16 @@ ALTER MASKING POLICY GOVERNANCE.POLICIES.MASK_BIRTH_YEAR SET BODY ->
 -- Attach: row access by region ------------------------------------------------------------------------------------------
 -- @may-fail (nothing attached yet after step 30)
 ALTER ICEBERG TABLE COMMERCIAL.GOLD.FACT_SALES_DAILY DROP ALL ROW ACCESS POLICIES;
-ALTER ICEBERG TABLE COMMERCIAL.GOLD.FACT_SALES_DAILY ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.RAP_REGION ON (region);
+ALTER ICEBERG TABLE COMMERCIAL.GOLD.FACT_SALES_DAILY ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.REGION_ROW_ACCESS ON (region);
 -- @may-fail (nothing attached yet after step 30)
 ALTER ICEBERG TABLE COMMERCIAL.GOLD.FIELD_NOTES DROP ALL ROW ACCESS POLICIES;
-ALTER ICEBERG TABLE COMMERCIAL.GOLD.FIELD_NOTES ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.RAP_REGION ON (region);
+ALTER ICEBERG TABLE COMMERCIAL.GOLD.FIELD_NOTES ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.REGION_ROW_ACCESS ON (region);
 -- @may-fail (nothing attached yet after step 30)
 ALTER ICEBERG TABLE LOYALTY.GOLD.DIM_MEMBER DROP ALL ROW ACCESS POLICIES;
-ALTER ICEBERG TABLE LOYALTY.GOLD.DIM_MEMBER ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.RAP_REGION ON (home_region);
+ALTER ICEBERG TABLE LOYALTY.GOLD.DIM_MEMBER ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.REGION_ROW_ACCESS ON (home_region);
 -- @may-fail (nothing attached yet after step 30)
 ALTER ICEBERG TABLE LOYALTY.GOLD.FACT_MEMBER_WEEKLY DROP ALL ROW ACCESS POLICIES;
-ALTER ICEBERG TABLE LOYALTY.GOLD.FACT_MEMBER_WEEKLY ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.RAP_REGION ON (home_region);
+ALTER ICEBERG TABLE LOYALTY.GOLD.FACT_MEMBER_WEEKLY ADD ROW ACCESS POLICY GOVERNANCE.POLICIES.REGION_ROW_ACCESS ON (home_region);
 
 -- Attach: PII masking ----------------------------------------------------------------------------------------------------
 ALTER ICEBERG TABLE LOYALTY.GOLD.DIM_MEMBER MODIFY COLUMN first_name SET MASKING POLICY GOVERNANCE.POLICIES.MASK_PII_TEXT FORCE;

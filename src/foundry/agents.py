@@ -4,13 +4,13 @@ all on the pinned model deployment (settings.foundry). Each MCP tool is bound to
 identity passthrough: every tool call runs as the person chatting, so Snowflake row access and Databricks row
 filters apply per person). Agents that aren't ready yet are skipped with the reason.
 
-  contoso-orchestrator-a   Part A / S5, design A: semantic view + read-only SQL     } ready at the Snowflake
-  contoso-orchestrator-b   Part A / S5, design B: the Commercial Analyst agent      } checkpoint (README phase 5)
+  contoso-orchestrator-sql   Part A / S5, design A: semantic view + read-only SQL     } ready at the Snowflake
+  contoso-orchestrator-cortex   Part A / S5, design B: the Commercial Analyst agent      } checkpoint (README phase 5)
   contoso-orchestrator     Part B: commercial + loyalty (Snowflake), demand forecast + supply chain (Databricks)
                            - ready after Databricks (README phase 7)
 
   python foundry/agents.py                              # everything that is ready
-  python foundry/agents.py --only contoso-orchestrator-b
+  python foundry/agents.py --only contoso-orchestrator-cortex
 """
 import argparse
 import sys

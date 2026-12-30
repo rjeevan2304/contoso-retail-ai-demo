@@ -14,7 +14,7 @@ STATE_PATH = ROOT / "state" / "outputs.json"
 
 # Same isolated Azure CLI profile as the PowerShell scripts (scripts/common.ps1): Azure CLI credentials used by the
 # Azure and Databricks SDKs come from the PoC profile, never from your other (for example work) sign-ins.
-os.environ["AZURE_CONFIG_DIR"] = str(Path.home() / ".azure-contoso-thr985")
+os.environ["AZURE_CONFIG_DIR"] = str(Path.home() / ".azure-contoso-demo")
 
 # The questions the Part B orchestrator (foundry/fdy.py) sends to the two Genie agents. Each one has a curated example
 # SQL in databricks/setup_genie.py, so Genie answers it with that SQL: fast, and the same numbers every time.

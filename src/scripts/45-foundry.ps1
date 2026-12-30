@@ -35,7 +35,7 @@ $proj = Get-OrNull { Invoke-Az cognitiveservices account project show --name $na
 if (-not $proj) {
     $proj = Invoke-AzRetry -Attempts 5 -DelaySeconds 30 cognitiveservices account project create `
         --name $names.foundryAccount --resource-group $rg --location $loc --project-name $names.foundryProject `
-        --display-name 'Contoso THR985' --description 'Orchestrators over the Snowflake and Databricks data-product agents' `
+        --display-name 'Contoso Retail Demo' --description 'Orchestrators over the Snowflake and Databricks data-product agents' `
         --assign-identity
 }
 $projectEndpoint = "https://$($names.foundryAccount).services.ai.azure.com/api/projects/$($names.foundryProject)"

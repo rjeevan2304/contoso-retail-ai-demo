@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Contoso Retail - synthetic data generator for the THR985 demo
+Contoso Retail - synthetic data generator for the demo
 ("Enterprise Data & AI with Azure, Azure Databricks and Snowflake", Microsoft Ignite 2026).
 
 Deterministic, retail-realistic data organized as data products owned by two platforms:

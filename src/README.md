@@ -1,6 +1,6 @@
 # Source
 
-The code behind the THR985 demos: PowerShell and the Azure CLI for Azure and Microsoft Entra, SQL and Python for Snowflake and Azure Databricks, and Python for Microsoft Foundry. Follow the [step-by-step instructions](../instructions/README.md), and run every command from this folder.
+The code behind the Contoso retail demo: PowerShell and the Azure CLI for Azure and Microsoft Entra, SQL and Python for Snowflake and Azure Databricks, and Python for Microsoft Foundry. Follow the [step-by-step instructions](../instructions/README.md), and run every command from this folder.
 
 | Folder | What's in it |
 |---|---|

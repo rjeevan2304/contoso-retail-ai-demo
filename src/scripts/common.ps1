@@ -10,7 +10,7 @@ $script:StatePath = Join-Path $PocRoot 'state/outputs.json'
 
 # The PoC has its own Azure CLI profile: 'az login' here never touches your other (for example work) sign-ins, and
 # they can never leak into these scripts. Python steps use the same folder (python/poc_common.py).
-$env:AZURE_CONFIG_DIR = Join-Path $HOME '.azure-contoso-thr985'
+$env:AZURE_CONFIG_DIR = Join-Path $HOME '.azure-contoso-demo'
 
 function Write-Step([string]$Message) { Write-Host "`n==> $Message" -ForegroundColor Cyan }
 function Write-Info([string]$Message) { Write-Host "    $Message" }

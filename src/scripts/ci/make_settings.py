@@ -18,7 +18,7 @@ def env(name: str, default: str = "") -> str:
 def main() -> None:
     missing = [n for n in REQUIRED if not env(n)]
     if missing:
-        sys.exit(f"::error::Missing secrets in the 'thr985' environment: {', '.join(missing)}")
+        sys.exit(f"::error::Missing secrets in the 'contoso-demo' environment: {', '.join(missing)}")
     if not re.fullmatch(r"[a-z0-9]{3,8}", env("NAME_SUFFIX")):
         sys.exit("::error::Set the environment variable NAME_SUFFIX to 3-8 lowercase letters or digits.")
     owner = env("OWNER_UPN")

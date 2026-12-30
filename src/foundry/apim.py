@@ -42,7 +42,7 @@ def session() -> requests.Session:
 def service_id() -> str:
     st = pc.state()
     return (f"{st['foundryAccountId'].split('/providers/')[0]}/providers/Microsoft.ApiManagement/service/"
-            f"apim-{pc.settings()['prefix']}-{st['suffix']}")
+            f"{pc.settings()['prefix']}-ai-gateway-{st['suffix']}")
 
 
 def status(s: requests.Session, sid: str) -> str | None:
@@ -60,8 +60,8 @@ def create() -> None:
         print(f"    {sid.rsplit('/', 1)[1]}: {state}")
         return
     gateway.arm(s, "PUT", sid, API, {
-        "location": cfg["location"], "sku": {"name": "Developer", "capacity": 1}, "tags": {"project": "thr985"},
-        "properties": {"publisherName": "Contoso THR985", "publisherEmail": cfg["budget"]["alertEmail"]}})
+        "location": cfg["location"], "sku": {"name": "Developer", "capacity": 1}, "tags": {"project": "contoso-demo"},
+        "properties": {"publisherName": "Contoso Retail Demo", "publisherEmail": cfg["budget"]["alertEmail"]}})
     print(f"    {sid.rsplit('/', 1)[1]}: started (Developer tier)")
 
 

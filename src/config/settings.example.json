@@ -5,24 +5,24 @@
   "_tenantId": "Your PERSONAL Entra tenant ID. Every script stops if the PoC's Azure CLI profile is signed in to any other tenant.",
   "tenantId": "",
   "subscriptionId": "",
-  "resourceGroup": "rg-contoso-thr985",
+  "resourceGroup": "contoso-retail-demo",
   "names": {
-    "storageAccount": "contosodl{suffix}",
-    "keyVault": "kv-contoso-{suffix}",
-    "logAnalytics": "law-contoso-{suffix}",
-    "appInsights": "appi-contoso-{suffix}",
-    "databricksWorkspace": "dbw-contoso-{suffix}",
-    "databricksManagedResourceGroup": "rg-contoso-dbw-managed-{suffix}",
-    "accessConnector": "dbac-contoso-{suffix}",
-    "foundryAccount": "fdy-contoso-{suffix}",
-    "foundryProject": "contoso-thr985"
+    "storageAccount": "contosodata{suffix}",
+    "keyVault": "contoso-secrets-{suffix}",
+    "logAnalytics": "contoso-logs-{suffix}",
+    "appInsights": "contoso-monitoring-{suffix}",
+    "databricksWorkspace": "contoso-databricks-{suffix}",
+    "databricksManagedResourceGroup": "contoso-databricks-managed-{suffix}",
+    "accessConnector": "contoso-databricks-storage-access-{suffix}",
+    "foundryAccount": "contoso-foundry-{suffix}",
+    "foundryProject": "contoso-agents"
   },
   "containers": {
     "_comment": "databricksPlatform holds the Unity Catalog metadata cache for the Snowflake foreign catalogs (written by Databricks only).",
     "landing": "landing",
     "snowflakeProducts": ["core", "commercial", "loyalty"],
     "databricksProducts": ["demand-forecast", "supply-chain"],
-    "databricksPlatform": "uc-federation"
+    "databricksPlatform": "databricks-metadata-cache"
   },
   "entra": {
     "_comment": "domain: leave empty to use the tenant's default verified domain (for example contoso123.onmicrosoft.com).",
@@ -70,7 +70,7 @@
     "adminUser": "",
     "adminRole": "ACCOUNTADMIN",
     "privateKeyPath": ".secrets/snowflake_admin_rsa_key.p8",
-    "warehouse": "WH_CONTOSO_XS",
+    "warehouse": "CONTOSO_LOADING_WAREHOUSE",
     "cortexCrossRegion": "AZURE_US",
     "_cortexAgentModel": "Leave empty until step 65 (SF4) lists the models; then pin one that Cortex Agents accept (no 'auto'). The PoC uses openai-gpt-5-mini (Azure US cross-region).",
     "cortexAgentModel": ""
@@ -80,7 +80,7 @@
     "accountId": "",
     "_sku": "Pricing tier of the Azure Databricks workspace: trial = Premium features with 14 days of free DBUs, then compute stops until you upgrade the workspace to premium (README step 55); premium = billed from day one.",
     "sku": "trial",
-    "warehouseName": "wh-contoso-serverless"
+    "warehouseName": "contoso-warehouse"
   },
   "budget": {
     "_comment": "Alerts only - nothing is suspended or blocked.",

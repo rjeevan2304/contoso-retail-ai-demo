@@ -8,10 +8,10 @@ import sf
 
 pc = sf.pc
 OBJECTS = [
-    ("STORAGE INTEGRATION", "SI_CONTOSO_LANDING", "landing", "Storage Blob Data Reader"),
-    ("EXTERNAL VOLUME", "EV_CONTOSO_CORE", "core", "Storage Blob Data Contributor"),
-    ("EXTERNAL VOLUME", "EV_CONTOSO_COMMERCIAL", "commercial", "Storage Blob Data Contributor"),
-    ("EXTERNAL VOLUME", "EV_CONTOSO_LOYALTY", "loyalty", "Storage Blob Data Contributor"),
+    ("STORAGE INTEGRATION", "CONTOSO_LANDING_STORAGE", "landing", "Storage Blob Data Reader"),
+    ("EXTERNAL VOLUME", "CONTOSO_CORE_STORAGE", "core", "Storage Blob Data Contributor"),
+    ("EXTERNAL VOLUME", "CONTOSO_COMMERCIAL_STORAGE", "commercial", "Storage Blob Data Contributor"),
+    ("EXTERNAL VOLUME", "CONTOSO_LOYALTY_STORAGE", "loyalty", "Storage Blob Data Contributor"),
 ]
 KEYS = ("AZURE_CONSENT_URL", "AZURE_MULTI_TENANT_APP_NAME")
 

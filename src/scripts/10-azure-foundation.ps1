@@ -11,7 +11,7 @@ $rg = $settings.resourceGroup
 $loc = $settings.location
 
 Write-Step "Resource group $rg ($loc)"
-Invoke-Az group create --name $rg --location $loc --tags project=thr985 owner=$($state.userUpn) | Out-Null
+Invoke-Az group create --name $rg --location $loc --tags project=contoso-demo owner=$($state.userUpn) | Out-Null
 Write-Done $rg
 
 Write-Step 'Log Analytics + Application Insights (tracing for Foundry)'
@@ -70,7 +70,7 @@ $notifications['Forecasted_GreaterThan_100'] = @{ enabled = $true; operator = 'G
     thresholdType = 'Forecasted'; contactEmails = @($email) }
 $budget = @{ properties = @{ category = 'Cost'; amount = $settings.budget.azureMonthlyUsd; timeGrain = 'Monthly'
     timePeriod = @{ startDate = $start; endDate = $end }; notifications = $notifications } }
-$budgetUrl = "https://management.azure.com/subscriptions/$($state.subscriptionId)/providers/Microsoft.Consumption/budgets/budget-contoso-thr985?api-version=2023-05-01"
+$budgetUrl = "https://management.azure.com/subscriptions/$($state.subscriptionId)/providers/Microsoft.Consumption/budgets/contoso-demo-budget?api-version=2023-05-01"
 try { $budget.properties.timePeriod = (Invoke-Az rest --method get --url $budgetUrl).properties.timePeriod } catch { }   # a budget keeps its first period
 $tmp = New-TemporaryFile
 $budget | ConvertTo-Json -Depth 10 | Set-Content $tmp -Encoding utf8

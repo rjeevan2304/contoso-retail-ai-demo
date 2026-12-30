@@ -8,8 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 import poc_common as pc  # noqa: E402
 
 ORCHESTRATOR = "contoso-orchestrator"      # Demo 2 Part B: four data-product agents (needs Databricks)
-DESIGN_A = "contoso-orchestrator-a"        # Part A / S5: semantic view + read-only SQL (commercial only)
-DESIGN_B = "contoso-orchestrator-b"        # Part A / S5: the Commercial Analyst agent (commercial only)
+DESIGN_A = "contoso-orchestrator-sql"        # Part A / S5: semantic view + read-only SQL (commercial only)
+DESIGN_B = "contoso-orchestrator-cortex"        # Part A / S5: the Commercial Analyst agent (commercial only)
 
 
 class NotReady(Exception):
@@ -107,7 +107,7 @@ def persona_credential(alias: str):
     cls = DeviceCodeCredential if cloud_shell else InteractiveBrowserCredential
     cred = cls(
         tenant_id=st["tenantId"], authentication_record=record,
-        cache_persistence_options=TokenCachePersistenceOptions(name=f"contoso-thr985-{alias}",
+        cache_persistence_options=TokenCachePersistenceOptions(name=f"contoso-demo-{alias}",
                                                                allow_unencrypted_storage=cloud_shell),
         disable_automatic_authentication=True,  # never a surprise browser window mid-run
         **({} if cloud_shell else {"login_hint": user["upn"]}))

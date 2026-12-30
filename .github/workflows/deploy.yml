@@ -1,4 +1,4 @@
-# Deploys the whole THR985 demo: Azure, Microsoft Entra, Snowflake, Azure Databricks, Microsoft Foundry and the AI gateway.
+# Deploys the whole Contoso retail demo: Azure, Microsoft Entra, Snowflake, Azure Databricks, Microsoft Foundry and the AI gateway.
 # One-time setup and what stays manual: instructions/DEPLOY-WITH-GITHUB.md
 name: Deploy everything
 
@@ -28,7 +28,7 @@ jobs:
     name: 1 · Azure, Entra and Foundry base
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    environment: thr985
+    environment: contoso-demo
     env: &deploy-env
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -69,7 +69,7 @@ jobs:
     needs: azure
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    environment: thr985
+    environment: contoso-demo
     env: *deploy-env
     steps:
       - uses: actions/checkout@v5
@@ -100,7 +100,7 @@ jobs:
     needs: snowflake
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    environment: thr985
+    environment: contoso-demo
     env: *deploy-env
     steps:
       - uses: actions/checkout@v5
@@ -127,7 +127,7 @@ jobs:
     needs: databricks
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    environment: thr985
+    environment: contoso-demo
     env: *deploy-env
     steps:
       - uses: actions/checkout@v5
@@ -147,7 +147,7 @@ jobs:
     needs: foundry
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    environment: thr985
+    environment: contoso-demo
     env: *deploy-env
     steps:
       - uses: actions/checkout@v5
@@ -179,5 +179,5 @@ jobs:
             echo "|---|---|"
             jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
             echo
-            echo "**Left for you, once:** sign in to Foundry as Ava, Ben and Cara, set up their MFA, and approve the connections on the first question. Their passwords are in Key Vault. See \`instructions/DEPLOY-WITH-GITHUB.md\`."
+            echo "**Left for you, once:** sign in to Foundry as Ava, Ben and Cara, set up their MFA, and approve the connections on the first question. Key Vault holds the passwords of users that this workflow created; users that already existed keep their old passwords. See \`instructions/DEPLOY-WITH-GITHUB.md\`."
           } >> "$GITHUB_STEP_SUMMARY"

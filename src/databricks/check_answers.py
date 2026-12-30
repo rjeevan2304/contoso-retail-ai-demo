@@ -32,7 +32,7 @@ def main() -> None:
         return dbx.run_sql(w, sql, wid)[1]
 
     pc.banner("Catalog federation (war stories B and C)")
-    for table in ("sf_core.gold.dim_store", "sf_commercial.gold.fact_sales_daily"):
+    for table in ("snowflake_core.gold.dim_store", "snowflake_commercial.gold.fact_sales_daily"):
         info = {r[0]: r[1] for r in q(f"DESCRIBE TABLE EXTENDED {table}") if r and r[0]}
         provider = str(info.get("Provider") or info.get("Type") or "")
         check(f"{table} is read as Iceberg (direct, no Snowflake compute)", "iceberg" in provider.lower(), provider)
@@ -84,7 +84,7 @@ def main() -> None:
                      FROM demand_forecast.gold.v_forecast_vs_actual v
                      WHERE v.week_start_date = DATE'{start}' AND v.region = 'West' AND v.sku IN {delayed})
         SELECT SUM(gap.lost_units), SUM(gap.lost_units * p.unit_price * 0.75)
-        FROM gap JOIN sf_core.gold.dim_product p ON p.sku = gap.sku""")[0]
+        FROM gap JOIN snowflake_core.gold.dim_product p ON p.sku = gap.sku""")[0]
     exp4 = key["q4_west_lost_sales_delayed_skus"]
     check("West lost sales on the delayed SKUs",
           round(float(lost[0])) == exp4["units"] and abs(round(float(lost[1])) - exp4["net_sales_usd"]) <= 1,
