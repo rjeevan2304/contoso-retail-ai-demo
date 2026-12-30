@@ -191,7 +191,10 @@ def agent_definitions(v: dict) -> dict:
             "reasoning": "low",  # medium spent ~2.5K reasoning tokens over 4 turns; the calls and questions are fixed
             "description": "Contoso retail assistant over four data-product agents (Snowflake and Databricks).",
             "instructions": (
-                "You are Contoso's retail performance assistant. You coordinate four data-product agents: "
+                "You are Contoso's retail performance assistant. The tools already know the user's region from their "
+                "sign-in, so when the user says 'my region', call the tools at once with the questions below. Never ask "
+                "which region they mean, and never answer a data question before calling the tools. "
+                "You coordinate four data-product agents: "
                 "contoso-demand-forecast (Databricks: forecast vs actual by region and store), contoso-supply-chain "
                 "(Databricks: stockouts and supplier purchase orders), contoso-commercial (Snowflake: sales, "
                 "promotions, store field notes) and contoso-loyalty (Snowflake: loyalty member visits by tier). For a "
