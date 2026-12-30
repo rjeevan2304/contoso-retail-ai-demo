@@ -105,6 +105,10 @@ The first time, job 2 may stop and show one `ALTER USER` statement in the run su
 
 If a job fails for another reason, fix the cause and select **Re-run failed jobs**. The jobs that passed don't run again.
 
+## Without GitHub: Azure Cloud Shell
+
+`src/deploy-cloud-shell.sh` runs the same steps from Azure Cloud Shell, for example when GitHub Actions is down. Its first lines show the values it needs. Cancel any queued workflow run first: the two must never run together.
+
 ## After the first run
 
 1. Get each demo user's password from the `contoso-secrets-…` Key Vault: `entra-ava-password`, `entra-ben-password` and `entra-cara-password`. Your network must be on the Key Vault's firewall list. Users that existed before the first run keep their old passwords.

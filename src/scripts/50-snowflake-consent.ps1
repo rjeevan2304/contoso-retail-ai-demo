@@ -13,7 +13,7 @@ if (-not $state.snowflakeAzureApps) { throw 'Run python snowflake/azure_consent_
 Write-Step 'Admin consent for Snowflake''s multi-tenant app'
 $urls = $state.snowflakeAzureApps | ForEach-Object { $_.consentUrl } | Sort-Object -Unique
 foreach ($url in $urls) {
-    if ($InCi) {
+    if ($InCi -or $env:UNATTENDED) {
         # Accepting the consent page creates this service principal in the tenant; a workflow creates it directly.
         if ($url -notmatch 'client_id=([0-9a-fA-F-]{36})') { throw 'No client_id in the Snowflake consent URL.' }
         $snowAppId = $Matches[1]
