@@ -9,6 +9,10 @@ on:
         description: "Create the AI gateway (API Management, billed until you delete it)"
         type: boolean
         default: true
+      rebuild:
+        description: "Rebuild everything, even the steps that are already done"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +47,7 @@ jobs:
       FOUNDRY_MODEL_VERSION: ${{ vars.FOUNDRY_MODEL_VERSION }}
       CORTEX_AGENT_MODEL: ${{ vars.CORTEX_AGENT_MODEL }}
       DATABRICKS_SKU: ${{ vars.DATABRICKS_SKU }}
+      REBUILD: ${{ inputs.rebuild }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/prepare
@@ -53,7 +58,7 @@ jobs:
       - name: Wait for Key Vault
         run: scripts/ci/run.sh pwsh scripts/ci/key-vault-access.ps1
       - name: Generate and upload the demo data
-        run: scripts/ci/run.sh --retry 3 60 pwsh scripts/30-upload-landing.ps1
+        run: scripts/ci/once.sh 30 scripts/ci/run.sh --retry 3 60 pwsh scripts/30-upload-landing.ps1
       - name: Create Entra users, groups and apps
         run: scripts/ci/run.sh --retry 3 45 pwsh scripts/40-entra-identity.ps1
       - name: Create the Foundry project and model
@@ -76,22 +81,22 @@ jobs:
       - uses: ./.github/actions/prepare
       - name: Sign in with the deployment's key
         run: |
-          scripts/ci/run.sh python snowflake/keys.py
-          python snowflake/check_login.py
+          scripts/ci/once.sh --unless sfcheck scripts/ci/run.sh python snowflake/keys.py
+          scripts/ci/once.sh --unless sfcheck python snowflake/check_login.py
       - name: Create warehouses, roles and storage links
         run: |
-          python snowflake/run_snowflake.py --only 00 10
-          python snowflake/azure_consent_info.py
+          scripts/ci/once.sh sf10 python snowflake/run_snowflake.py --only 00 10
+          scripts/ci/once.sh sfinfo python snowflake/azure_consent_info.py
       - name: Let Snowflake reach the storage account
-        run: scripts/ci/run.sh --retry 2 60 pwsh scripts/50-snowflake-consent.ps1
+        run: scripts/ci/once.sh 50 scripts/ci/run.sh --retry 2 60 pwsh scripts/50-snowflake-consent.ps1
       - name: Load the silver tables (waits for storage permissions)
-        run: scripts/ci/run.sh --retry 10 120 python snowflake/run_snowflake.py --only 20
+        run: scripts/ci/once.sh sf20 scripts/ci/run.sh --retry 10 120 python snowflake/run_snowflake.py --only 20
       - name: Build gold tables, access rules and users
-        run: python snowflake/run_snowflake.py --only 30 40 50 60
+        run: scripts/ci/once.sh sf30 python snowflake/run_snowflake.py --only 30 40 50 60
       - name: Create semantic views, search, agents and MCP servers
-        run: python snowflake/run_snowflake.py --from 70
+        run: scripts/ci/once.sh sf70 python snowflake/run_snowflake.py --from 70
       - name: Check the answers
-        run: python snowflake/check_answers.py
+        run: scripts/ci/once.sh sfcheck python snowflake/check_answers.py
       - if: always()
         uses: ./.github/actions/finish
 
@@ -106,19 +111,19 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/prepare
       - name: Create the workspace
-        run: scripts/ci/run.sh --retry 2 60 pwsh scripts/55-databricks-workspace.ps1
+        run: scripts/ci/once.sh 55 scripts/ci/run.sh --retry 2 60 pwsh scripts/55-databricks-workspace.ps1
       - name: Take over an existing deployment
-        run: scripts/ci/run.sh --retry 3 60 python databricks/adopt.py
+        run: scripts/ci/once.sh --unless db4 scripts/ci/run.sh --retry 3 60 python databricks/adopt.py
       - name: Create the warehouse, storage links and Snowflake federation
-        run: scripts/ci/run.sh --retry 3 90 python databricks/setup_platform.py
+        run: scripts/ci/once.sh db1 scripts/ci/run.sh --retry 3 90 python databricks/setup_platform.py
       - name: Give the demo groups access
-        run: scripts/ci/run.sh --retry 3 60 python databricks/setup_account.py
+        run: scripts/ci/once.sh db2 scripts/ci/run.sh --retry 3 60 python databricks/setup_account.py
       - name: Build the tables and row filters
-        run: scripts/ci/run.sh --retry 2 60 python databricks/run_databricks.py
+        run: scripts/ci/once.sh db3 scripts/ci/run.sh --retry 2 60 python databricks/run_databricks.py
       - name: Create the Genie agents
-        run: scripts/ci/run.sh --retry 3 60 python databricks/setup_genie.py
+        run: scripts/ci/once.sh db4 scripts/ci/run.sh --retry 3 60 python databricks/setup_genie.py
       - name: Check the answers (group membership can take a few minutes)
-        run: scripts/ci/run.sh --retry 4 120 python databricks/check_answers.py
+        run: scripts/ci/once.sh dbcheck scripts/ci/run.sh --retry 4 120 python databricks/check_answers.py
       - if: always()
         uses: ./.github/actions/finish
 
@@ -134,10 +139,10 @@ jobs:
       - uses: ./.github/actions/prepare
       - name: Connect Foundry to the five MCP servers
         run: |
-          scripts/ci/run.sh --retry 3 60 python foundry/connections.py
-          scripts/ci/run.sh pwsh scripts/foundry-oauth-secret.ps1
+          scripts/ci/once.sh fconn scripts/ci/run.sh --retry 3 60 python foundry/connections.py
+          scripts/ci/once.sh fsec scripts/ci/run.sh pwsh scripts/foundry-oauth-secret.ps1
       - name: Create the orchestrators
-        run: scripts/ci/run.sh --retry 3 60 python foundry/agents.py
+        run: scripts/ci/once.sh fagent scripts/ci/run.sh --retry 3 60 python foundry/agents.py
       - if: always()
         uses: ./.github/actions/finish
 

@@ -94,4 +94,6 @@ if [[ "$GATEWAY" == yes ]]; then
   step gwconn 3 60 "5 Gateway: send the calls through it" python foundry/gateway.py
   step gwagent 3 60 "5 Gateway: update the orchestrator" python foundry/agents.py --only contoso-orchestrator
 fi
+# Shares the list of finished steps with the GitHub workflow, so either one can carry on from here.
+pwsh -NoProfile scripts/ci/state.ps1 push || echo "Could not save the progress for the GitHub workflow."
 echo; echo "ALL DONE. Open https://ai.azure.com > project contoso-agents > contoso-orchestrator."

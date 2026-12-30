@@ -105,6 +105,8 @@ The first time, job 2 may stop and show one `ALTER USER` statement in the run su
 
 If a job fails for another reason, fix the cause and select **Re-run failed jobs**. The jobs that passed don't run again.
 
+A new run skips the data, agents and connections that already exist, so running it with only the gateway box ticked adds the gateway. It works after a build from Cloud Shell too. Tick **Rebuild everything** to recreate it all, for example after you change the SQL or delete something by hand. If the first build came from Cloud Shell, a rebuild also needs step 2.4.
+
 ## Without GitHub: Azure Cloud Shell
 
 `src/deploy-cloud-shell.sh` runs the same steps from Azure Cloud Shell, for example when GitHub Actions is down. Its first lines show the values it needs. Cancel any queued workflow run first: the two must never run together.

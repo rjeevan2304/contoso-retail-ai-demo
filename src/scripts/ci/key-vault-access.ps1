@@ -14,6 +14,10 @@ if ($Close) {
     return
 }
 Set-KeyVaultAllowlist -VaultName $vault -ResourceGroup $settings.resourceGroup -Ip $rule.Split('/')[0]
+if ($InCi) {   # the vault may have been built by someone else
+    Set-RoleAssignment -PrincipalId (Invoke-Az ad sp show --id $env:AZURE_CLIENT_ID).id -Role 'Key Vault Secrets Officer' `
+        -Scope (Invoke-Az keyvault show --name $vault --resource-group $settings.resourceGroup).id
+}
 for ($n = 1; ; $n++) {
     # A new firewall rule or role takes effect after a few minutes.
     try { Invoke-Az keyvault secret list --vault-name $vault --query '[].name' | Out-Null; break }
