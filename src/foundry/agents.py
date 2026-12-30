@@ -43,7 +43,7 @@ def main() -> None:
                 skipped.append(name)
                 print(f"    {name}: skipped - {e}")
                 continue
-            reasoning = {"reasoning": Reasoning(effort=spec["reasoning"])} if spec.get("reasoning") else {}
+            reasoning = {"reasoning": Reasoning(effort=spec["reasoning"])} if spec.get("reasoning") and deployment.startswith(("gpt-5", "o")) else {}
             version = project.agents.create_version(
                 agent_name=name, description=spec["description"],
                 definition=PromptAgentDefinition(model=deployment, instructions=spec["instructions"], tools=tools,

@@ -92,7 +92,7 @@ def persona_credential(alias: str):
     """Ava/Ben/Cara sign in in a browser the first time. The sign-in is then cached (encrypted in your Windows profile,
     like Azure CLI's) with its account record in state/auth/<alias>.json, so later runs - and the demo's command-line
     backup - don't prompt. Delete that file to sign in again. 'me' uses your Azure CLI login."""
-    from azure.identity import (AuthenticationRecord, AuthenticationRequiredError, AzureCliCredential,
+    from azure.identity import (AuthenticationRecord, AuthenticationRequiredError, AzureCliCredential, DeviceCodeCredential,
                                 InteractiveBrowserCredential, TokenCachePersistenceOptions)
     if alias == "me":
         return AzureCliCredential()
@@ -102,10 +102,15 @@ def persona_credential(alias: str):
         sys.exit(f"Unknown persona '{alias}' - run scripts/40-entra-identity.ps1 first.")
     path = pc.ROOT / "state" / "auth" / f"{alias}.json"
     record = AuthenticationRecord.deserialize(path.read_text(encoding="utf-8")) if path.exists() else None
-    cred = InteractiveBrowserCredential(
-        tenant_id=st["tenantId"], login_hint=user["upn"], authentication_record=record,
-        cache_persistence_options=TokenCachePersistenceOptions(name=f"contoso-thr985-{alias}"),
-        disable_automatic_authentication=True)  # never a surprise browser window mid-run
+    import os
+    cloud_shell = bool(os.environ.get("ACC_CLOUD"))  # Azure Cloud Shell has no browser: sign in with a device code
+    cls = DeviceCodeCredential if cloud_shell else InteractiveBrowserCredential
+    cred = cls(
+        tenant_id=st["tenantId"], authentication_record=record,
+        cache_persistence_options=TokenCachePersistenceOptions(name=f"contoso-thr985-{alias}",
+                                                               allow_unencrypted_storage=cloud_shell),
+        disable_automatic_authentication=True,  # never a surprise browser window mid-run
+        **({} if cloud_shell else {"login_hint": user["upn"]}))
     if record is not None:
         try:
             cred.get_token(FOUNDRY_SCOPE)
@@ -178,7 +183,8 @@ def agent_definitions(v: dict) -> dict:
     # status and result tools that collect it are left out of allowed_tools. So the Snowflake agents stay synchronous.
     sync = ("Call the Snowflake agent tools without their background option, so each one answers in the same call; "
             "if one still returns status in_progress with a run_id, ask it the same question once more without "
-            "background. ")
+            "background. Pass only the text argument to those tools: leave out thread_id, parent_message_id and "
+            "content_cel_filter entirely (even empty values for them blank out the answer). ")
     return {
         ORCHESTRATOR: {
             "tools": ["commercialAgent", "loyaltyAgent", "demandForecast", "supplyChain"],
